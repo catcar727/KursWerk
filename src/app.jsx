@@ -11,10 +11,9 @@ import {
   BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send
 } from "lucide-react";
 import * as live from "./data.js";
-import { demo, isDemoRef } from "./demo.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.4";
+export const APP_VERSION = "1.5";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -57,8 +56,8 @@ const DEFAULT_WATCH = [
 const refId = r => `${r.kind}:${r.cgId || r.symbol}${r.mic ? "@" + r.mic : ""}`;
 
 /* Quelle wählen: Demo, solange kein Schlüssel eingetragen ist */
-const useDemo = r => !live.hasAnyKey() && isDemoRef(r);
-const src = r => (useDemo(r) ? demo : live);
+/* Alle Daten kommen live von den Diensten (keine Demo-Daten mehr) */
+const src = () => live;
 
 /* ---------------------------------------------------------------------
    ANALYSE-LOGIK
@@ -219,9 +218,9 @@ function Tip({ k }) {
 }
 function Panel({ title, tip, aside, children, className = "", foot }) {
   return (
-    <section className={`flex flex-col rounded-2xl border border-line bg-card p-5 md:p-6 ${className}`}>
+    <section className={`flex flex-col rounded-2xl border border-line bg-card p-5 md:p-6 short:md:p-5 ${className}`}>
       {title && (
-        <header className="mb-5 flex items-center justify-between gap-3">
+        <header className="mb-5 flex items-center justify-between gap-3 short:mb-3">
           <h2 className="flex items-center text-sm font-medium text-fg">{title}{tip && <Tip k={tip} />}</h2>{aside}
         </header>
       )}
@@ -850,7 +849,7 @@ function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings }) {
   const ai = settings.ai;
   return (
     <div className="space-y-4 md:space-y-6">
-      {useDemo(ref_) && <DemoBanner onSettings={onSettings} />}
+      {!live.hasAnyKey() && <NoKeysBanner onSettings={onSettings} crypto={ref_.kind === "crypto"} />}
       <AssetHeader a={a} ai={ai} watched={watched} onToggleWatch={onToggleWatch} />
       <KeyStats a={a} />
       <div className="enter grid gap-4 md:gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -873,11 +872,11 @@ function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings }) {
     </div>
   );
 }
-function DemoBanner({ onSettings }) {
+function NoKeysBanner({ onSettings, crypto }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-line bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-sm leading-6">
-        <span className="font-medium">Demo-Modus.</span> <span className="text-fg2">Diese Werte sind Beispiele. Für echte Kurse trage in den Einstellungen deine kostenlosen Schlüssel ein. Hier bekommst du sie:</span>
+        <span className="font-medium">Noch keine Schlüssel eingetragen.</span> <span className="text-fg2">{crypto ? "Kryptowährungen laufen schon ohne Schlüssel. " : ""}Für Aktien und ETFs trage in den Einstellungen deine kostenlosen Schlüssel ein. Hier bekommst du sie:</span>
         <KeyLinks ids={["finnhub", "twelvedata", "alphavantage", "coingecko"]} className="mt-2 sm:columns-2" />
       </div>
       <button onClick={onSettings} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] bg-fg px-4 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)]"><KeyRound size={15} strokeWidth={1.5} />Schlüssel eintragen</button>
@@ -965,7 +964,7 @@ function Watchlist({ list, current, onSelect, compact }) {
 --------------------------------------------------------------------- */
 function Switch({ on, onChange, label, desc }) {
   return (
-    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-4 py-4 text-left">
+    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-4 py-4 text-left short:py-2.5">
       <span className="flex-1"><span className="block text-sm text-fg">{label}</span><span className="mt-0.5 block text-xs leading-5 text-fg2">{desc}</span></span>
       <span className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${on ? "bg-accent" : "bg-raised"}`}><span className={`size-5 rounded-full bg-fg shadow transition-transform duration-200 ${on ? "translate-x-4" : ""}`} /></span>
     </button>
@@ -976,13 +975,12 @@ function KeyRow({ id, value, onChange }) {
   const [show, setShow] = useState(false), [test, setTest] = useState(null);
   const run = async () => { setTest({ busy: true }); setTest(await live.testKey(id, value.trim())); };
   return (
-    <div className="py-4">
+    <div className="py-3.5 short:py-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`k-${id}`} className="text-sm text-fg">{p.name}</label>
-        <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-accent hover:underline">Kostenlos holen<ExternalLink size={12} strokeWidth={1.5} /></a>
+        <label htmlFor={`k-${id}`} className="text-sm text-fg">{p.name} <span className="text-xs text-fg2">· {p.hint}</span></label>
+        <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-accent hover:underline">{shortUrl(p.url)}<ExternalLink size={11} strokeWidth={1.5} /></a>
       </div>
-      <div className="mt-0.5 text-xs text-fg2">{p.hint} · <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-mono text-[11px] text-accent hover:underline">{shortUrl(p.url)}</a></div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-2 flex gap-2">
         <div className="flex h-10 flex-1 items-center rounded-[10px] border border-line bg-base pr-1 pl-3 focus-within:border-line-strong">
           <input id={`k-${id}`} type={show ? "text" : "password"} autoComplete="off" spellCheck="false" value={value} onChange={e => { onChange(e.target.value); setTest(null); }}
             placeholder={id === "coingecko" ? "optional" : "API-Schlüssel einfügen"} className="min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:font-sans placeholder:text-fg3" />
@@ -1000,22 +998,24 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
   const set = k => v => setSettings(s => ({ ...s, [k]: v }));
   const save = () => { const k = Object.fromEntries(Object.entries(keys).map(([a, b]) => [a, b.trim()])); live.setKeys(k); live.clearCache(); setSaved(true); setTimeout(() => setSaved(false), 2000); onKeysSaved(); };
   return (
-    <div className="enter mx-auto max-w-2xl space-y-6">
+    <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
       <h1 className="text-2xl font-medium">Einstellungen</h1>
+      <div className="grid items-start gap-5 short:gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <Panel title="Datenquellen" aside={<span className="text-xs text-fg3">nur auf diesem Rechner gespeichert</span>}>
-        <p className="text-sm leading-6 text-fg2">KursWerk kombiniert vier kostenlose Dienste. Jeder Schlüssel ist in zwei Minuten erstellt. Mit Finnhub und Twelve Data läuft schon das meiste, Alpha Vantage ergänzt Quartalszahlen, Kursziel und Stimmung.</p>
-        <div className="mt-2 divide-y divide-line">
+        <p className="text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">Vier kostenlose Dienste, jeder Schlüssel ist in zwei Minuten erstellt. Mit Finnhub und Twelve Data läuft schon das meiste.</p>
+        <div className="mt-1 divide-y divide-line">
           {Object.keys(PROVIDERS).map(id => <KeyRow key={id} id={id} value={keys[id] || ""} onChange={v => setKeysState(k => ({ ...k, [id]: v }))} />)}
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <button onClick={save} className="h-10 rounded-[10px] bg-fg px-5 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)]">Speichern</button>
-          {saved && <span className="flex items-center gap-1.5 text-sm text-pos"><Check size={15} strokeWidth={1.75} />Gespeichert</span>}
+        <div className="mt-3 flex items-center gap-4">
+          <button onClick={save} className="h-10 shrink-0 rounded-[10px] bg-fg px-5 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)]">Speichern</button>
+          {saved ? <span className="flex items-center gap-1.5 text-sm text-pos"><Check size={15} strokeWidth={1.75} />Gespeichert</span>
+            : <span className="text-xs leading-5 text-fg3">Die Schlüssel gehen nur direkt an den jeweiligen Dienst. Die Gratis-Tarife sind für private Nutzung.</span>}
         </div>
-        <p className="mt-4 text-xs leading-5 text-fg3">Die Schlüssel liegen nur im Browser dieses Rechners und werden direkt an den jeweiligen Dienst geschickt. Die Gratis-Tarife sind für private Nutzung gedacht.</p>
       </Panel>
+      <div className="space-y-5 short:space-y-4">
       <Panel title="KI-Auswertung">
-        <p className="text-sm leading-6 text-fg2">Die Knöpfe „Auswerten“ und „Recherchieren“ öffnen deine KI mit einem fertigen Auftrag, der alle Zahlen dieser Seite enthält. Du nutzt dabei dein eigenes Konto.</p>
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <p className="text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">„Auswerten“ und „Recherchieren“ öffnen deine KI mit allen Zahlen der Seite, über dein eigenes Konto.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
           {Object.entries(AI).map(([id, c]) => (
             <button key={id} onClick={() => set("ai")(id)} aria-pressed={settings.ai === id}
               className={`flex h-11 items-center justify-center gap-2 rounded-[10px] border text-sm transition-colors ${settings.ai === id ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>
@@ -1025,23 +1025,22 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
         </div>
       </Panel>
       <Panel title="Darstellung">
-        <div className="-my-4 divide-y divide-line">
+        <div className="-my-4 divide-y divide-line short:-my-3">
           <Switch on={settings.showTips} onChange={set("showTips")} label="Erklärungen zu Fachbegriffen" desc="Info-Symbol neben Begriffen wie KGV oder TER" />
           <Switch on={settings.showSma} onChange={set("showSma")} label="200-Tage-Linie im Chart" desc="Gestrichelte Trendlinie in den Zeiträumen 1J und 5J" />
           <Switch on={settings.showTargets} onChange={set("showTargets")} label="Kursziel im Chart" desc="Durchschnittliches Kursziel für die nächsten 12 Monate im Zeitraum 1J" />
         </div>
       </Panel>
       <Panel title="Über die App">
-        <dl className="-my-2 divide-y divide-line text-sm">
-          <div className="flex justify-between py-3"><dt className="text-fg2">Version</dt><dd className="num font-mono">{APP_VERSION}</dd></div>
-          <div className="flex justify-between py-3"><dt className="text-fg2">Datenquellen</dt><dd className="text-right">Finnhub, Twelve Data, Alpha Vantage, CoinGecko</dd></div>
-        </dl>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <div className="-mt-2 flex justify-between text-sm"><span className="text-fg2">Version</span><span className="num font-mono">{APP_VERSION}</span></div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button onClick={onIntro} className="h-10 rounded-[10px] border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Neuigkeiten anzeigen</button>
           {window.kursWerk && <button onClick={() => window.kursWerk.checkUpdate(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg sm:col-span-2"><RefreshCw size={15} strokeWidth={1.5} />Nach Updates suchen</button>}
           <button onClick={() => { live.clearCache(); onKeysSaved(); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg"><Trash2 size={15} strokeWidth={1.5} />Zwischenspeicher leeren</button>
         </div>
       </Panel>
+      </div>
+      </div>
     </div>
   );
 }
@@ -1053,6 +1052,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "1.5", date: "18.12.2026", items: ["Keine Demo-Daten mehr: KursWerk zeigt von Anfang an nur echte Daten", "Start-Bildschirme, Infos, Einstellungen und Feedback passen ohne Scrollen auf 14- bis 17-Zoll-Bildschirme", "Das Fenster passt sich beim ersten Start an die Bildschirmgröße an", "Ohne Schlüssel laufen Kryptowährungen sofort, für Aktien gibt es direkte Links zu den Schlüsseln"] },
   { v: "1.4", date: "18.12.2026", items: ["Einstellungstipps beim Start, dauerhaft abschaltbar", "Neuigkeiten-Bildschirm einmalig nach jedem Update", "Neuer Bereich „Infos“ mit Tipps, allen Neuigkeiten und Begriffserklärungen", "Feedback mit Vorlagen, Versand per E-Mail oder über Teilen", "Updates kommen jetzt direkt aus dem GitHub-Repo"] },
   { v: "1.3", date: "18.12.2026", items: ["Eigene Windows-App mit Fenster, Startmenü-Eintrag und Desktop-Symbol", "Sucht beim Start nach Updates und fragt vor der Installation", "Links zu den kostenlosen Schlüsseln direkt in der App"] },
   { v: "1.2", date: "18.12.2026", items: ["Echte Kurse aus Finnhub, Twelve Data, Alpha Vantage und CoinGecko", "Suche nach allen Aktien, ETFs und Kryptowährungen", "Beobachtungsliste mit Stern", "KI-Auswertung mit Claude oder ChatGPT"] },
@@ -1060,7 +1060,7 @@ const CHANGELOG = [
   { v: "1.0", date: "18.12.2026", items: ["Erste Version mit Demo-Daten"] }
 ];
 const SETUP_TIPS = [
-  { icon: KeyRound, title: "Kostenlose Schlüssel eintragen", text: "Ohne Schlüssel zeigt KursWerk nur Beispielwerte. Unter Einstellungen → Datenquellen trägst du sie ein.", links: ["finnhub", "twelvedata", "alphavantage", "coingecko"] },
+  { icon: KeyRound, title: "Kostenlose Schlüssel eintragen", text: "Ohne Schlüssel lädt KursWerk nur Kryptowährungen. Für Aktien und ETFs trägst du die Schlüssel unter Einstellungen → Datenquellen ein.", links: ["finnhub", "twelvedata", "alphavantage", "coingecko"] },
   { icon: Check, title: "Jeden Schlüssel testen", text: "Nach dem Einfügen auf „Testen“ klicken. „Verbunden“ in Grün heißt, alles passt. Danach „Speichern“ nicht vergessen." },
   { icon: Sparkles, title: "KI-Auswertung vorbereiten", text: "Unter Einstellungen → KI-Auswertung Claude oder ChatGPT wählen und im Browser dort angemeldet sein. Der kostenlose Tarif reicht." },
   { icon: Star, title: "Werte mit dem Stern merken", text: "Der Stern neben dem Namen legt einen Wert in die Beobachtungsliste. Mit der Taste / springst du in die Suche." },
@@ -1101,19 +1101,41 @@ function Changes({ entries }) {
   );
 }
 
-/* ---------- Vollbild-Rahmen für Start-Bildschirme ---------- */
+/* ---------- Vollbild-Rahmen für Start-Bildschirme ----------
+   Inhalt mittig, Knöpfe unten fest. Scrollt nur, wenn das Fenster wirklich zu klein ist. */
 function StartScreen({ children, footer }) {
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-page">
-      <div className="enter mx-auto flex min-h-full max-w-xl flex-col px-6 pt-14 pb-8">
-        {children}
-        <div className="mt-auto pt-10">{footer}</div>
+    <div className="fixed inset-0 z-[60] flex flex-col bg-page">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="enter mx-auto flex min-h-full w-full max-w-6xl flex-col justify-center px-6 py-8 short:py-5 md:px-10">{children}</div>
+      </div>
+      <div className="border-t border-line bg-base">
+        <div className="mx-auto w-full max-w-6xl px-6 py-4 short:py-3 md:px-10">{footer}</div>
       </div>
     </div>
   );
 }
 
-/* Einmalig nach jeder neuen Version: Umfang + Neuigkeiten */
+/* Kacheln mit Tipps: 1 Spalte (schmal), 2 (Tablet), 3 (Laptop) */
+function TipGrid() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {SETUP_TIPS.map(t => { const Ico = t.icon; return (
+        <li key={t.title} className="rounded-xl border border-line bg-card p-4 short:p-3.5">
+          <div className="flex items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-raised text-fg2"><Ico size={16} strokeWidth={1.5} /></span>
+            <span className="text-sm font-medium">{t.title}</span>
+          </div>
+          <p className="mt-2.5 text-sm leading-6 text-fg2 short:mt-2 short:text-[13px] short:leading-5">{t.text}</p>
+          {t.links && <KeyLinks ids={t.links} className="mt-2" />}
+        </li>
+      ); })}
+    </ul>
+  );
+}
+
+/* Einmalig nach jeder neuen Version: Neuigkeiten + Umfang, nebeneinander */
 function WhatsNewScreen({ onClose }) {
   const scope = [
     [TrendingUp, "Trend auf einen Blick", "Bullen- oder Bärenmarkt anhand der 200-Tage-Linie"],
@@ -1123,16 +1145,26 @@ function WhatsNewScreen({ onClose }) {
     [Sparkles, "KI-Auswertung", "Ein Klick öffnet Claude oder ChatGPT mit allen Zahlen"]
   ];
   return (
-    <StartScreen footer={<button onClick={onClose} className="h-12 w-full rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Weiter</button>}>
-      <Wordmark large />
-      <p className="mt-4 text-base leading-7 text-fg2">Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
-      <h2 className="mt-10 mb-3 text-sm font-medium">Neu in Version {APP_VERSION}</h2>
-      <Changes entries={CHANGELOG.slice(0, 1)} />
-      <h2 className="mt-10 mb-1 text-sm font-medium">Das kann KursWerk</h2>
-      <ul className="divide-y divide-line">
-        {scope.map(([Ico, t, d]) => <li key={t} className="flex gap-4 py-3.5"><Ico size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-fg2" /><div><div className="text-sm font-medium">{t}</div><div className="mt-0.5 text-sm text-fg2">{d}</div></div></li>)}
-      </ul>
-      <p className="mt-6 text-xs text-fg3">Alle Neuigkeiten findest du jederzeit unter Infos.</p>
+    <StartScreen footer={
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-xs text-fg3">Alle Neuigkeiten findest du jederzeit unter Infos.</span>
+        <button onClick={onClose} className="h-11 rounded-xl bg-fg px-10 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Weiter</button>
+      </div>
+    }>
+      <div className="grid gap-10 short:gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-14">
+        <div>
+          <Wordmark large />
+          <p className="mt-4 text-base leading-7 text-fg2 short:mt-3 short:leading-6">Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
+          <h2 className="mt-8 mb-3 text-sm font-medium short:mt-5">Neu in Version {APP_VERSION}</h2>
+          <ul className="space-y-2.5 short:space-y-1.5">{CHANGELOG[0].items.map(n => <li key={n} className="flex gap-3 text-sm leading-6 text-fg2"><Check size={16} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
+        </div>
+        <div className="rounded-2xl border border-line bg-card px-5 py-2 short:py-1">
+          <h2 className="pt-4 pb-1 text-sm font-medium short:pt-3">Das kann KursWerk</h2>
+          <ul className="divide-y divide-line">
+            {scope.map(([Ico, t, d]) => <li key={t} className="flex gap-4 py-3.5 short:py-2.5"><Ico size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-fg2" /><div><div className="text-sm font-medium">{t}</div><div className="mt-0.5 text-sm text-fg2 short:text-[13px]">{d}</div></div></li>)}
+          </ul>
+        </div>
+      </div>
     </StartScreen>
   );
 }
@@ -1143,23 +1175,26 @@ function TipsScreen({ onClose, onSettings }) {
   const done = go => { if (skip) store.set("kw_tips_skip", true); onClose(); if (go) onSettings(); };
   return (
     <StartScreen footer={
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <label className="flex cursor-pointer items-center gap-3 text-sm text-fg2 select-none">
           <input type="checkbox" checked={skip} onChange={e => setSkip(e.target.checked)} className="peer sr-only" />
           <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${skip ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{skip && <Check size={14} strokeWidth={2.25} />}</span>
           Diese Tipps beim Start nicht mehr anzeigen
         </label>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <button onClick={() => done(true)} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]"><Settings size={16} strokeWidth={1.5} />Zu den Einstellungen</button>
-          <button onClick={() => done(false)} className="h-12 rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Los geht's</button>
+        <div className="grid gap-2 sm:grid-cols-2 md:flex">
+          <button onClick={() => done(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-line bg-raised px-5 text-sm font-medium transition-colors hover:bg-[#2a2a2d]"><Settings size={16} strokeWidth={1.5} />Zu den Einstellungen</button>
+          <button onClick={() => done(false)} className="h-11 rounded-xl bg-fg px-10 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Los geht's</button>
         </div>
-        <p className="text-center text-xs text-fg3">Die Tipps stehen auch dauerhaft unter Infos.</p>
       </div>
     }>
-      <div className="flex items-center gap-3 text-fg2"><Lightbulb size={20} strokeWidth={1.5} /><span className="text-sm">Tipps zur Einrichtung</span></div>
-      <h1 className="mt-3 text-3xl font-medium tracking-[-0.01em]">So holst du alles aus KursWerk</h1>
-      <p className="mt-3 text-base leading-7 text-fg2">Sechs kurze Hinweise, damit echte Kurse und die KI-Auswertung von Anfang an funktionieren.</p>
-      <div className="mt-6"><TipList /></div>
+      <div className="mb-6 flex flex-col gap-2 short:mb-4 md:flex-row md:items-end md:justify-between md:gap-10">
+        <div>
+          <div className="flex items-center gap-2 text-fg2"><Lightbulb size={18} strokeWidth={1.5} /><span className="text-sm">Tipps zur Einrichtung</span></div>
+          <h1 className="mt-2 text-3xl font-medium tracking-[-0.01em] short:text-2xl">So holst du alles aus KursWerk</h1>
+        </div>
+        <p className="max-w-md text-sm leading-6 text-fg2">Sechs kurze Hinweise, damit echte Kurse und die KI-Auswertung von Anfang an funktionieren. Alles steht auch dauerhaft unter Infos.</p>
+      </div>
+      <TipGrid />
     </StartScreen>
   );
 }
@@ -1171,35 +1206,55 @@ function InfoView({ onSettings, onShowTips }) {
   const [sec, setSec] = useState("tipps");
   const tabs = [["tipps", "Einrichtungstipps"], ["neu", "Neuigkeiten"], ["begriffe", "Begriffe"], ["ueber", "Über KursWerk"]];
   return (
-    <div className="enter mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-medium">Infos</h1>
-      <div role="tablist" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
-        {tabs.map(([id, l]) => <button key={id} role="tab" aria-selected={sec === id} onClick={() => setSec(id)} className={`h-9 shrink-0 rounded-lg px-3 text-sm transition-colors ${sec === id ? "bg-raised text-fg" : "text-fg2 hover:text-fg"}`}>{l}</button>)}
+    <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 className="text-2xl font-medium">Infos</h1>
+        <div role="tablist" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {tabs.map(([id, l]) => <button key={id} role="tab" aria-selected={sec === id} onClick={() => setSec(id)} className={`h-9 shrink-0 rounded-lg px-3 text-sm transition-colors ${sec === id ? "bg-raised text-fg" : "text-fg2 hover:text-fg"}`}>{l}</button>)}
+        </div>
       </div>
       {sec === "tipps" && (
-        <Panel title="Tipps zur Einrichtung" aside={<button onClick={onShowTips} className="text-xs text-accent hover:underline">Beim Start wieder anzeigen</button>}>
-          <div className="-my-4"><TipList compact /></div>
-          <button onClick={onSettings} className="mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm transition-colors hover:bg-[#2a2a2d]"><Settings size={15} strokeWidth={1.5} />Zu den Einstellungen</button>
-        </Panel>
+        <>
+          <TipGrid />
+          <div className="flex flex-wrap items-center gap-3">
+            <button onClick={onSettings} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm transition-colors hover:bg-[#2a2a2d]"><Settings size={15} strokeWidth={1.5} />Zu den Einstellungen</button>
+            <button onClick={onShowTips} className="h-10 rounded-[10px] px-3 text-sm text-accent hover:underline">Tipps beim Start wieder anzeigen</button>
+          </div>
+        </>
       )}
-      {sec === "neu" && <Panel title="Neuigkeiten aller Versionen"><Changes entries={CHANGELOG} /></Panel>}
+      {sec === "neu" && (
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          {CHANGELOG.map((c, i) => (
+            <section key={c.v} className="rounded-2xl border border-line bg-card p-5 short:p-4">
+              <div className="flex items-baseline gap-3">
+                <h3 className="text-sm font-medium">Version {c.v}</h3>
+                <span className="font-mono text-[11px] text-fg3">{c.date}</span>
+                {i === 0 && <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] text-accent">installiert</span>}
+              </div>
+              <ul className="mt-3 space-y-1.5">{c.items.map(n => <li key={n} className="flex gap-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5"><Check size={15} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
+            </section>
+          ))}
+        </div>
+      )}
       {sec === "begriffe" && (
-        <Panel title="Begriffe einfach erklärt">
-          <dl className="-my-3 divide-y divide-line">
-            {Object.values(GLOSSARY).map(([t, d]) => <div key={t} className="grid gap-1 py-3 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6"><dt className="text-sm font-medium">{t}</dt><dd className="text-sm leading-6 text-fg2">{d}</dd></div>)}
-          </dl>
-        </Panel>
+        <dl className="grid gap-x-8 rounded-2xl border border-line bg-card px-5 py-2 md:grid-cols-2 xl:grid-cols-3">
+          {Object.values(GLOSSARY).map(([t, d]) => <div key={t} className="border-b border-line py-3 short:py-2"><dt className="text-sm font-medium">{t}</dt><dd className="mt-0.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">{d}</dd></div>)}
+        </dl>
       )}
       {sec === "ueber" && (
-        <Panel title="Über KursWerk">
-          <p className="text-sm leading-6 text-fg2">KursWerk zeigt zu Aktien, ETFs und Kryptowährungen Trend, Bewertung, Quartalszahlen, Analysten und News und bereitet alles für eine KI-Auswertung vor. Die Daten kommen von Finnhub, Twelve Data, Alpha Vantage und CoinGecko.</p>
-          <dl className="mt-5 divide-y divide-line text-sm">
-            <div className="flex justify-between py-3"><dt className="text-fg2">Version</dt><dd className="font-mono">{APP_VERSION}</dd></div>
-            <div className="flex justify-between py-3"><dt className="text-fg2">Entwickler</dt><dd>Christian Hitzler</dd></div>
-            <div className="flex justify-between gap-4 py-3"><dt className="text-fg2">Kontakt</dt><dd><a href={`mailto:${FEEDBACK_MAIL}`} className="text-accent hover:underline">{FEEDBACK_MAIL}</a></dd></div>
-          </dl>
-          <p className="mt-5 text-xs leading-5 text-fg3">Keine Anlageberatung. Die Einschätzungen sind vereinfachte, regelbasierte Auswertungen öffentlicher Daten und ersetzen keine eigene Prüfung.</p>
-        </Panel>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <Panel title="Über KursWerk">
+            <p className="text-sm leading-6 text-fg2">KursWerk zeigt zu Aktien, ETFs und Kryptowährungen Trend, Bewertung, Quartalszahlen, Analysten und News und bereitet alles für eine KI-Auswertung vor. Die Daten kommen von Finnhub, Twelve Data, Alpha Vantage und CoinGecko.</p>
+            <p className="mt-4 text-xs leading-5 text-fg3">Keine Anlageberatung. Die Einschätzungen sind vereinfachte, regelbasierte Auswertungen öffentlicher Daten und ersetzen keine eigene Prüfung.</p>
+          </Panel>
+          <Panel title="Kontakt und Version">
+            <dl className="-my-3 divide-y divide-line text-sm">
+              <div className="flex justify-between py-3"><dt className="text-fg2">Version</dt><dd className="font-mono">{APP_VERSION}</dd></div>
+              <div className="flex justify-between py-3"><dt className="text-fg2">Entwickler</dt><dd>Christian Hitzler</dd></div>
+              <div className="flex justify-between gap-4 py-3"><dt className="text-fg2">Kontakt</dt><dd><a href={`mailto:${FEEDBACK_MAIL}`} className="text-accent hover:underline">{FEEDBACK_MAIL}</a></dd></div>
+            </dl>
+          </Panel>
+        </div>
       )}
     </div>
   );
@@ -1251,64 +1306,61 @@ function FeedbackView({ current }) {
   };
   const copy = async () => { try { await navigator.clipboard.writeText(`${subject}\n\n${body}`); flash("Text kopiert"); } catch { flash("Kopieren nicht möglich"); } setShareOpen(false); };
   return (
-    <div className="enter mx-auto max-w-3xl space-y-6">
-      <div>
+    <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
+      <div className="flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
         <h1 className="text-2xl font-medium">Feedback</h1>
-        <p className="mt-2 text-sm leading-6 text-fg2">Fehler, Fragen oder Ideen gehen direkt an Christian Hitzler. Wähle eine Vorlage, ergänze ein paar Sätze und schicke es per E-Mail oder über Teilen.</p>
+        <p className="text-sm text-fg2">Geht direkt an Christian Hitzler · <span className="font-mono text-[13px]">{FEEDBACK_MAIL}</span></p>
       </div>
-      <Panel title="1. Worum geht es">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {TEMPLATES.map(t => { const Ico = t.icon, on = tpl?.id === t.id; return (
-            <button key={t.id} onClick={() => pick(t)} aria-pressed={on}
-              className={`flex h-12 items-center gap-3 rounded-[10px] border px-3 text-left text-sm transition-colors ${on ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:bg-base hover:text-fg"}`}>
-              <Ico size={16} strokeWidth={1.5} className={on ? "text-accent" : "text-fg3"} />{t.title}
-            </button>
-          ); })}
-        </div>
-      </Panel>
-      <Panel title="2. Deine Nachricht">
-        <textarea id="fb" value={text} onChange={e => setText(e.target.value)} rows={10} placeholder="Wähle oben eine Vorlage oder schreib einfach los"
-          className="w-full resize-y rounded-[10px] border border-line bg-base p-3 text-sm leading-6 outline-none transition-colors placeholder:text-fg3 focus:border-line-strong" />
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
+      <div className="grid items-start gap-5 short:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <Panel title="1. Worum geht es">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {TEMPLATES.map(t => { const Ico = t.icon, on = tpl?.id === t.id; return (
+              <button key={t.id} onClick={() => pick(t)} aria-pressed={on}
+                className={`flex h-11 items-center gap-3 rounded-[10px] border px-3 text-left text-sm transition-colors short:h-10 ${on ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:bg-base hover:text-fg"}`}>
+                <Ico size={16} strokeWidth={1.5} className={on ? "text-accent" : "text-fg3"} />{t.title}
+              </button>
+            ); })}
+          </div>
+          <div className="mt-5 border-t border-line pt-4 short:mt-4">
             <label htmlFor="fb-name" className="text-xs text-fg2">Dein Name <span className="text-fg3">optional</span></label>
             <input id="fb-name" value={name} onChange={e => setName(e.target.value)} className="mt-1.5 h-10 w-full rounded-[10px] border border-line bg-base px-3 text-sm outline-none focus:border-line-strong" />
+            <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm text-fg2 select-none short:mt-3">
+              <input type="checkbox" checked={tech} onChange={e => setTech(e.target.checked)} className="peer sr-only" />
+              <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${tech ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{tech && <Check size={14} strokeWidth={2.25} />}</span>
+              Technische Infos anhängen <span className="text-xs text-fg3">(ohne Schlüssel)</span>
+            </label>
           </div>
-          <label className="flex cursor-pointer items-center gap-3 self-end pb-2 text-sm text-fg2 select-none">
-            <input type="checkbox" checked={tech} onChange={e => setTech(e.target.checked)} className="peer sr-only" />
-            <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${tech ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{tech && <Check size={14} strokeWidth={2.25} />}</span>
-            Technische Infos anhängen <span className="text-xs text-fg3">(ohne Schlüssel)</span>
-          </label>
-        </div>
-      </Panel>
-      <Panel title="3. Senden">
-        <div className="grid gap-2 sm:grid-cols-2">
-          <a href={ready ? mailUrl(FEEDBACK_MAIL) : undefined} aria-disabled={!ready}
-            className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ${ready ? "" : "pointer-events-none opacity-30"}`}>
-            <Mail size={16} strokeWidth={1.5} />Per E-Mail an Chris
-          </a>
-          <div className="relative">
-            <button onClick={share} disabled={!ready} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d] disabled:opacity-30">
-              <Share2 size={16} strokeWidth={1.5} />Teilen
-            </button>
-            {shareOpen && ready && (
-              <div className="pop absolute inset-x-0 bottom-14 z-30 rounded-xl border border-line-strong bg-raised p-1 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
-                <a href={`https://wa.me/?text=${encodeURIComponent(`${subject}\n\n${body}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><MessageCircle size={16} strokeWidth={1.5} className="text-fg3" />WhatsApp</a>
-                <a href={mailUrl("")} onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><Send size={16} strokeWidth={1.5} className="text-fg3" />E-Mail an jemand anderen</a>
-                <button onClick={copy} className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-card"><Copy size={16} strokeWidth={1.5} className="text-fg3" />Text kopieren (für Teams oder Chat)</button>
-              </div>
-            )}
+        </Panel>
+        <Panel title="2. Nachricht und senden">
+          <textarea id="fb" value={text} onChange={e => setText(e.target.value)} placeholder="Wähle links eine Vorlage oder schreib einfach los"
+            className="h-[clamp(9rem,calc(100dvh-27rem),22rem)] w-full resize-none rounded-[10px] border border-line bg-base p-3 text-sm leading-6 outline-none transition-colors placeholder:text-fg3 focus:border-line-strong" />
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <a href={ready ? mailUrl(FEEDBACK_MAIL) : undefined} aria-disabled={!ready}
+              className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ${ready ? "" : "pointer-events-none opacity-30"}`}>
+              <Mail size={16} strokeWidth={1.5} />Per E-Mail an Chris
+            </a>
+            <div className="relative">
+              <button onClick={share} disabled={!ready} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d] disabled:opacity-30">
+                <Share2 size={16} strokeWidth={1.5} />Teilen
+              </button>
+              {shareOpen && ready && (
+                <div className="pop absolute inset-x-0 bottom-13 z-30 rounded-xl border border-line-strong bg-raised p-1 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
+                  <a href={`https://wa.me/?text=${encodeURIComponent(`${subject}\n\n${body}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><MessageCircle size={16} strokeWidth={1.5} className="text-fg3" />WhatsApp</a>
+                  <a href={mailUrl("")} onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><Send size={16} strokeWidth={1.5} className="text-fg3" />E-Mail an jemand anderen</a>
+                  <button onClick={copy} className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-card"><Copy size={16} strokeWidth={1.5} className="text-fg3" />Text kopieren (für Teams oder Chat)</button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-fg3">
-          <span>Empfänger: <span className="font-mono text-fg2">{FEEDBACK_MAIL}</span></span>
-          {msg ? <span className="text-pos">{msg}</span> : !ready && <span>Erst eine Nachricht schreiben</span>}
-        </div>
-        <details className="mt-4 rounded-[10px] border border-line bg-base px-4 py-3 text-xs text-fg2">
-          <summary className="cursor-pointer select-none text-fg2">Vorschau der Nachricht</summary>
-          <pre className="mt-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg2">{subject}{"\n\n"}{body || "–"}</pre>
-        </details>
-      </Panel>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-fg3">
+            <details className="group">
+              <summary className="cursor-pointer select-none text-fg2">Vorschau anzeigen</summary>
+              <pre className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-line bg-base p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg2">{subject}{"\n\n"}{body || "–"}</pre>
+            </details>
+            {msg ? <span className="text-pos">{msg}</span> : !ready && <span>Erst eine Nachricht schreiben</span>}
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -1330,7 +1382,7 @@ function Wordmark({ large }) {
 const NAV = [["analyse", "Analyse", ChartLine], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
 export default function App() {
   const [watch, setWatch] = useState(() => store.get("kw_watch", DEFAULT_WATCH));
-  const [current, setCurrent] = useState(() => store.get("kw_current", DEFAULT_WATCH[1]));
+  const [current, setCurrent] = useState(() => store.get("kw_current", live.hasAnyKey() ? DEFAULT_WATCH[1] : DEFAULT_WATCH[3]));
   const [tab, setTab] = useState("analyse");
   const [settings, setSettings] = useState(() => ({ showTips: true, showSma: true, showTargets: true, ai: "claude", ...store.get("kw_settings", {}) }));
   // Start-Bildschirme: erst Neuigkeiten (einmal je Version), dann Tipps (bis abgeschaltet)
@@ -1372,7 +1424,7 @@ export default function App() {
             <Wordmark />
             {tab === "analyse" && <div className="mt-3 space-y-3"><SearchBox onSelect={select} /><Watchlist key={epoch} compact list={watch} current={current} onSelect={select} /></div>}
           </header>
-          <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
+          <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12 short:md:pt-5 short:md:pb-6">
             {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} />}
             {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
             {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} />}

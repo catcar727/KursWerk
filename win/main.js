@@ -1,5 +1,5 @@
 // KursWerk – Windows-App (Electron-Hülle um die fertige HTML-Oberfläche)
-const { app, BrowserWindow, shell, session, dialog, ipcMain, net } = require("electron");
+const { app, BrowserWindow, shell, session, dialog, ipcMain, net, screen } = require("electron");
 const path = require("path");
 
 const VERSION = app.getVersion();
@@ -13,15 +13,18 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 function createWindow() {
+  // Fenstergröße an den Bildschirm anpassen; auf Laptops (14–15 Zoll) maximiert starten
+  const wa = screen.getPrimaryDisplay().workAreaSize;
+  const small = wa.width < 1600 || wa.height < 950;
   win = new BrowserWindow({
-    width: 1440, height: 920, minWidth: 900, minHeight: 640,
+    width: Math.min(1440, wa.width), height: Math.min(920, wa.height), minWidth: 900, minHeight: 600, center: true,
     title: `KursWerk ${VERSION}`, backgroundColor: "#141415", icon: path.join(__dirname, "build", "icon.png"),
     autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true }
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, "app", "index.html"));
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => { if (small) win.maximize(); win.show(); });
   // Links (Claude, ChatGPT, News, Anbieter) im Standardbrowser öffnen
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto):/.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file:")) { e.preventDefault(); shell.openExternal(url); } });

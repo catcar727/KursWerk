@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.4</sub>
+# KursWerk <sub>v1.5</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-**[KursWerk-Setup-1.4.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.4.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
+**[KursWerk-Setup-1.5.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.5.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
@@ -17,7 +17,7 @@ Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil di
 | Alpha Vantage | Quartalszahlen, Kursziel, Stimmung | https://www.alphavantage.co/support/#api-key |
 | CoinGecko | Kryptowährungen (optional) | https://www.coingecko.com/en/api/pricing |
 
-Die Schlüssel werden in der App unter **Einstellungen → Datenquellen** eingetragen und bleiben nur auf dem jeweiligen Rechner. Ohne Schlüssel läuft die App im Demo-Modus.
+Die Schlüssel werden in der App unter **Einstellungen → Datenquellen** eingetragen und bleiben nur auf dem jeweiligen Rechner. Ohne Schlüssel laufen nur Kryptowährungen (CoinGecko).
 
 ## Aufbau
 
@@ -25,7 +25,6 @@ Die Schlüssel werden in der App unter **Einstellungen → Datenquellen** einget
 | --- | --- |
 | `src/app.jsx` | Oberfläche (React 18, Tailwind CSS 4, Lucide) |
 | `src/data.js` | Datenschicht: Abfragen, Fallback zwischen den Quellen, Zwischenspeicher |
-| `src/demo.js` | Demo-Daten |
 | `build.py` | Baut `dist/kurswerk-<Version>.html` (eine Datei, alles eingebettet) |
 | `win/` | Windows-App: Electron-Hülle, Update-Abruf, Installer (NSIS) |
 | `build-win.sh` | Baut `win/release/KursWerk-Setup-<Version>.exe` |

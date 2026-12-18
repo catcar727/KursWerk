@@ -49,3 +49,6 @@ body {
 input:focus-visible, textarea:focus-visible { outline: none; }
 button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .enter, .pop { animation: none; } }
+
+/* Niedrige Fenster (z. B. 14-Zoll-Laptop mit 150 % Skalierung): kompaktere Abstände */
+@custom-variant short (@media (max-height: 820px));

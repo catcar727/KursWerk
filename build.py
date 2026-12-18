@@ -18,7 +18,7 @@ html = f"""<!DOCTYPE html>
 <meta name="description" content="KursWerk – Aktien, ETFs und Kryptowährungen verständlich analysiert">
 <title>KursWerk</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%23ededed'/%3E%3Cpath d='M4 13.5 8 9.5l3 2.5 5-6' fill='none' stroke='%23141415' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<!-- KursWerk 1.4 · vorkompiliert, alle Ressourcen eingebettet; Kursdaten live von Finnhub, Twelve Data, Alpha Vantage, CoinGecko. Quellcode: kurswerk-1.4-quellcode.zip -->
+<!-- KursWerk 1.5 · vorkompiliert, alle Ressourcen eingebettet; Kursdaten live von Finnhub, Twelve Data, Alpha Vantage, CoinGecko. Quellcode: kurswerk-1.5-quellcode.zip -->
 <style>{fonts}
 {css}</style>
 </head>
@@ -28,8 +28,8 @@ html = f"""<!DOCTYPE html>
 <script>{js}</script>
 </body>
 </html>"""
-(r/"dist/kurswerk-1.4.html").write_text(html)
+(r/"dist/kurswerk-1.5.html").write_text(html)
 import shutil; import zipfile
-with zipfile.ZipFile(r/"dist/kurswerk-1.4-quellcode.zip","w",zipfile.ZIP_DEFLATED) as z:
-    for f in ["src/app.jsx","src/data.js","src/demo.js","src/main.jsx","src/styles.css","build.py","package.json"]: z.write(r/f, f)
+with zipfile.ZipFile(r/"dist/kurswerk-1.5-quellcode.zip","w",zipfile.ZIP_DEFLATED) as z:
+    for f in ["src/app.jsx","src/data.js","src/main.jsx","src/styles.css","build.py","package.json"]: z.write(r/f, f)
 print(len(html)//1024, "KB")
