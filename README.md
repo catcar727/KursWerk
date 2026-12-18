@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.9</sub>
+# KursWerk <sub>v2.0</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-**[KursWerk-Setup-1.9.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.9.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
+**[KursWerk-Setup-2.0.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-2.0.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
@@ -45,6 +45,10 @@ python3 build.py          # Web-Version → dist/
 1. `APP_VERSION` und `CHANGELOG` in `src/app.jsx`, `version` in `win/package.json` und `VER`/`OutFile`/`VIProductVersion` in `win/installer.nsi` erhöhen.
 2. `./build-win.sh` ausführen und die Setup-Datei nach `releases/` kopieren (muss unter 100 MB bleiben).
 3. `version` und `url` in `latest.json` anpassen und pushen. Installierte Apps bieten das Update beim nächsten Start an.
+
+## Unterstützen
+
+KursWerk ist kostenlos. Wer sich bedanken möchte: [paypal.me/ChristianHitzler](https://paypal.me/ChristianHitzler)
 
 ## Datenschutz
 

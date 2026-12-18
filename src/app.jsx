@@ -9,12 +9,13 @@ import {
   Search, TrendingUp, TrendingDown, Info, Settings, MessageSquare, ChartLine, Check, X, Minus,
   ArrowUpRight, ArrowDownRight, Building2, Target, Users, Gauge, Star, KeyRound, ExternalLink,
   Copy, Sparkles, Eye, EyeOff, RefreshCw, AlertTriangle, Trash2,
-  BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send, PiggyBank
+  BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send, PiggyBank,
+  Heart, Coffee, Pizza, Rocket
 } from "lucide-react";
 import * as live from "./data.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.9";
+export const APP_VERSION = "2.0";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -1210,6 +1211,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "2.0", date: "18.12.2026", items: ["Neue Seite „Unterstützen“ mit frechem Zwinker-Smiley", "Freiwillige Spende über PayPal: Kaffee, Pizza, Turbo oder eigener Betrag", "KursWerk weiterempfehlen per E-Mail"] },
   { v: "1.9", date: "18.12.2026", items: ["Feedback schickt auf Wunsch die wichtigsten Daten mit: System, Bildschirm, Einstellungen, Datenquellen und die letzten Fehler", "Fehlerprotokoll im Hintergrund, ohne Schlüssel oder persönliche Daten", "Bildschirmfoto der letzten Ansicht zum Einfügen in die E-Mail", "Neue Datenschutz-Info unter Infos, mit Knopf zum Löschen aller lokalen Daten"] },
   { v: "1.8", date: "18.12.2026", items: ["KI-Einschätzung direkt in der Analyse, mit kostenlosem Gemini-Schlüssel und Websuche", "Anlageplaner: Vorschlag auch direkt in der App über Gemini", "Mehr KIs zur Auswahl: Claude, ChatGPT, Gemini, Copilot und Perplexity", "Antworten werden pro Tag gespeichert und lassen sich neu erstellen"] },
   { v: "1.7", date: "18.12.2026", items: ["Neuer Anlageplaner: Betrag, Dauer, Risiko und Interessen eingeben", "Aktuelle Daten der Beobachtungsliste fließen automatisch in den Auftrag ein", "Claude oder ChatGPT erstellt daraus einen konkreten Aufteilungsvorschlag in Euro"] },
@@ -1669,6 +1671,89 @@ function buildTechInfo({ current, sys, settings }) {
   return L.join("\n");
 }
 
+/* ---------------------------------------------------------------------
+   UNTERSTÜTZEN – Spendenseite mit frechem Zwinker-Smiley
+--------------------------------------------------------------------- */
+const DONATE = { paypal: "https://paypal.me/ChristianHitzler" }; // Betrag wird als /<n>EUR angehängt
+function WinkSmiley({ size = 280 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 200 200" role="img" aria-label="Zwinkernder Smiley mit herausgestreckter Zunge">
+      <defs>
+        <radialGradient id="sm-face" cx="38%" cy="32%" r="75%">
+          <stop offset="0%" stopColor="#ffe27a" /><stop offset="55%" stopColor="#ffc83d" /><stop offset="100%" stopColor="#f0a419" />
+        </radialGradient>
+        <radialGradient id="sm-tongue" cx="50%" cy="30%" r="80%"><stop offset="0%" stopColor="#ff8a93" /><stop offset="100%" stopColor="#e2475a" /></radialGradient>
+      </defs>
+      <ellipse cx="100" cy="186" rx="58" ry="8" fill="#000" opacity=".35" />
+      <circle cx="100" cy="96" r="84" fill="url(#sm-face)" />
+      <ellipse cx="72" cy="52" rx="26" ry="14" fill="#fff" opacity=".35" transform="rotate(-25 72 52)" />
+      {/* offenes Auge mit Glanzpunkt */}
+      <ellipse cx="70" cy="80" rx="11" ry="15" fill="#3b2410" />
+      <circle cx="74" cy="74" r="4" fill="#fff" />
+      {/* zwinkerndes Auge */}
+      <path d="M116 82 Q130 70 145 82" fill="none" stroke="#3b2410" strokeWidth="7" strokeLinecap="round" />
+      {/* freche Augenbraue */}
+      <path d="M56 58 Q70 50 84 56" fill="none" stroke="#3b2410" strokeWidth="5" strokeLinecap="round" />
+      <path d="M116 60 Q131 54 146 62" fill="none" stroke="#3b2410" strokeWidth="5" strokeLinecap="round" />
+      {/* Bäckchen */}
+      <ellipse cx="52" cy="112" rx="12" ry="7" fill="#ff7a59" opacity=".35" />
+      <ellipse cx="150" cy="112" rx="12" ry="7" fill="#ff7a59" opacity=".35" />
+      {/* schiefes Grinsen mit Zunge */}
+      <path d="M58 116 Q100 160 146 110" fill="#3b2410" stroke="#3b2410" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M104 130 Q100 158 118 162 Q134 164 132 138 Z" fill="url(#sm-tongue)" stroke="#3b2410" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M118 140 L120 156" stroke="#b8323f" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+const TIERS = [
+  { icon: Coffee, name: "Kaffee", amount: 3, text: "Hält den Entwickler beim nächsten Update wach" },
+  { icon: Pizza, name: "Pizza", amount: 10, text: "Eine Pizza für die nächste Nachtschicht am Code", popular: true },
+  { icon: Rocket, name: "Turbo", amount: 25, text: "Für neue Funktionen und mehr Daten in KursWerk" }
+];
+function SupportView({ name }) {
+  const [custom, setCustom] = useState(5);
+  const pay = n => `${DONATE.paypal}/${Math.max(1, Math.round(n))}EUR`;
+  return (
+    <div className="enter mx-auto flex max-w-6xl items-center md:min-h-[calc(100dvh-5rem)] short:md:min-h-[calc(100dvh-2.75rem)]">
+      <div className="grid w-full items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-14">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <div className="origin-bottom animate-[wink_4s_ease-in-out_infinite] [&>svg]:size-[clamp(180px,34dvh,320px)]"><WinkSmiley size={300} /></div>
+          <h1 className="mt-6 text-3xl font-medium tracking-[-0.01em] short:mt-3 short:text-2xl">KursWerk bleibt kostenlos{name ? `, ${name}` : ""}</h1>
+          <p className="mt-3 max-w-md text-base leading-7 text-fg2 short:leading-6">Keine Werbung, kein Abo, keine Datensammelei. Wenn dir die App ein paar gute Entscheidungen oder einfach Zeit gespart hat, freut sich der Entwickler über einen kleinen Dank. Ganz freiwillig, versprochen.</p>
+        </div>
+        <div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {TIERS.map(t => { const Ico = t.icon; return (
+              <div key={t.name} className={`relative flex flex-col rounded-2xl border bg-card p-5 short:p-4 ${t.popular ? "border-accent/50" : "border-line"}`}>
+                {t.popular && <span className="absolute -top-2.5 left-5 rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-ink">Beliebt</span>}
+                <Ico size={22} strokeWidth={1.5} className="text-fg2" />
+                <div className="mt-3 text-sm font-medium">{t.name}</div>
+                <div className="num mt-1 text-3xl font-medium">{t.amount} €</div>
+                <p className="mt-2 flex-1 text-xs leading-5 text-fg2">{t.text}</p>
+                <a href={pay(t.amount)} target="_blank" rel="noopener noreferrer" className={`mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-[10px] text-sm font-medium transition-colors ${t.popular ? "bg-fg text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] hover:bg-white" : "border border-line bg-raised hover:bg-[#2a2a2d]"}`}><Heart size={15} strokeWidth={1.5} />Unterstützen</a>
+              </div>
+            ); })}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card px-5 py-4 short:py-3">
+            <span className="text-sm text-fg">Eigener Betrag</span>
+            <div className="flex h-10 items-center rounded-[10px] border border-line bg-base px-3 focus-within:border-line-strong">
+              <input type="number" min="1" step="1" value={custom} onChange={e => setCustom(Math.max(1, +e.target.value || 1))} aria-label="Eigener Betrag in Euro" className="num w-16 bg-transparent text-sm outline-none" />
+              <span className="text-sm text-fg2">€</span>
+            </div>
+            <a href={pay(custom)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Mit PayPal senden</a>
+          </div>
+          <div className="mt-6 text-xs text-fg2 short:mt-4">Oder anders unterstützen</div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <a href={`${DONATE.paypal}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center gap-3 rounded-[10px] border border-line px-3 text-sm text-fg2 transition-colors hover:bg-card hover:text-fg"><Heart size={16} strokeWidth={1.5} className="text-fg3" />PayPal.me</a>
+            <a href={`mailto:?subject=${encodeURIComponent("Kennst du KursWerk?")}&body=${encodeURIComponent("Schau dir mal KursWerk an, eine kostenlose App für Aktien, ETFs und Krypto: https://github.com/catcar727/KursWerk")}`} className="flex h-11 items-center gap-3 rounded-[10px] border border-line px-3 text-sm text-fg2 transition-colors hover:bg-card hover:text-fg"><Share2 size={16} strokeWidth={1.5} className="text-fg3" />Weiterempfehlen</a>
+          </div>
+          <p className="mt-4 text-xs leading-5 text-fg3">Die Zahlung läuft direkt über PayPal an Christian Hitzler. KursWerk selbst speichert dabei nichts.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FeedbackView({ current, settings, onPrivacy }) {
   const [tpl, setTpl] = useState(null);
   const [text, setText] = useState("");
@@ -1785,7 +1870,7 @@ function Wordmark({ large }) {
 /* ---------------------------------------------------------------------
    APP-SHELL
 --------------------------------------------------------------------- */
-const NAV = [["analyse", "Analyse", ChartLine], ["planer", "Anlageplaner", PiggyBank], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
+const NAV = [["analyse", "Analyse", ChartLine], ["planer", "Anlageplaner", PiggyBank], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare], ["support", "Unterstützen", Heart]];
 export default function App() {
   const [watch, setWatch] = useState(() => store.get("kw_watch", DEFAULT_WATCH));
   const [current, setCurrent] = useState(() => store.get("kw_current", live.hasAnyKey() ? DEFAULT_WATCH[1] : DEFAULT_WATCH[3]));
@@ -1838,12 +1923,13 @@ export default function App() {
             {tab === "planer" && <PlannerView watch={watch} ai={settings.ai} onSettings={toSettings} />}
             {tab === "infos" && <InfoView key={infoStart} start={infoStart} onSettings={toSettings} onShowTips={showTipsAgain} />}
             {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} onPrivacy={() => { setInfoStart("datenschutz"); go("infos"); }} />}
+            {tab === "support" && <SupportView name={userName} />}
             {tab === "feedback" && <FeedbackView current={current} settings={settings} onPrivacy={() => { setInfoStart("datenschutz"); go("infos"); }} />}
           </div>
         </main>
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => go(id, true)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
         </div>
       </nav>
