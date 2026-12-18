@@ -4,6 +4,7 @@
    Datenschicht: data.js · Demo-Daten: demo.js
    ===================================================================== */
 import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Search, TrendingUp, TrendingDown, Info, Settings, MessageSquare, ChartLine, Check, X, Minus,
   ArrowUpRight, ArrowDownRight, Building2, Target, Users, Gauge, Star, KeyRound, ExternalLink,
@@ -13,7 +14,7 @@ import {
 import * as live from "./data.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.7";
+export const APP_VERSION = "1.8";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -132,9 +133,13 @@ const TONE_HEX = { pos: "#4cc38a", neg: "#e5484d", warn: "#d9b25f" };
 /* ---------------------------------------------------------------------
    KI-AUFTRAG für Claude oder ChatGPT
 --------------------------------------------------------------------- */
+/* prefill: Text wird über die Adresse übergeben; sonst kopiert die App den Auftrag und öffnet die Seite */
 const AI = {
-  claude: { name: "Claude", url: q => `https://claude.ai/new?q=${encodeURIComponent(q)}` },
-  chatgpt: { name: "ChatGPT", url: q => `https://chatgpt.com/?q=${encodeURIComponent(q)}` }
+  claude: { name: "Claude", prefill: true, url: q => `https://claude.ai/new?q=${encodeURIComponent(q)}` },
+  chatgpt: { name: "ChatGPT", prefill: true, url: q => `https://chatgpt.com/?q=${encodeURIComponent(q)}` },
+  gemini: { name: "Gemini", prefill: false, url: () => "https://gemini.google.com/app" },
+  copilot: { name: "Copilot", prefill: false, url: q => `https://copilot.microsoft.com/?q=${encodeURIComponent(q)}` },
+  perplexity: { name: "Perplexity", prefill: true, url: q => `https://www.perplexity.ai/search?q=${encodeURIComponent(q)}` }
 };
 function buildPrompt(a, focus) {
   const { ref, quote, profile, analysts, target, fund, etf, news, phase, valuation } = a;
@@ -159,7 +164,8 @@ function buildPrompt(a, focus) {
   if (news?.items?.length) L.push(`- Schlagzeilen: ${news.items.slice(0, 3).map(n => n.title).join(" | ")}`);
   if (valuation) L.push(`- Regelbasierte Einschätzung der App: ${valuationOf(valuation.score).text} (${valuation.score}/100)`);
   L.push("");
-  if (focus === "guidance") L.push("Recherchiere aktuell: Was sagt das Management für das nächste Quartal und das Gesamtjahr voraus (Guidance)? Wurde die Prognose angehoben, bestätigt oder gesenkt? Nenne die Zahlen und Quellen.");
+  if (focus === "short") L.push("Antworte in höchstens 170 Wörtern mit diesen Überschriften: Kurzfazit, Trend, Bewertung, Chancen, Risiken. Nutze aktuelle Informationen, wenn du sie hast, und nenne am Ende eine klare Einschätzung: eher kaufen, halten oder abwarten.");
+  else if (focus === "guidance") L.push("Recherchiere aktuell: Was sagt das Management für das nächste Quartal und das Gesamtjahr voraus (Guidance)? Wurde die Prognose angehoben, bestätigt oder gesenkt? Nenne die Zahlen und Quellen.");
   else L.push("Gliedere so: 1. Trend (Bulle oder Bär) 2. Günstig oder teuer, mit Begründung in 2–3 Sätzen 3. Quartalszahlen und Prognose des Managements (bitte aktuell recherchieren) 4. Stimmung und Analysten 5. Chancen und Risiken in je 2 Punkten. Prüfe die Zahlen mit aktuellen Quellen und nenne sie.");
   return L.join("\n");
 }
@@ -293,10 +299,11 @@ function useWidth() {
 function AiLink({ prompt, ai, children, primary, small }) {
   const [copied, setCopied] = useState(false);
   const cfg = AI[ai] || AI.claude;
-  const copy = async () => { try { await navigator.clipboard.writeText(prompt); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch {} };
+  const copy = async () => { try { await navigator.clipboard.writeText(prompt); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {} };
   return (
-    <span className="inline-flex items-stretch gap-1.5">
-      <a href={cfg.url(prompt)} target="_blank" rel="noopener noreferrer"
+    <span className="relative inline-flex items-stretch gap-1.5">
+      {copied && !cfg.prefill && <span className="pop absolute -top-9 left-0 z-20 rounded-lg border border-line-strong bg-raised px-2.5 py-1.5 text-xs whitespace-nowrap text-fg shadow-lg">Auftrag kopiert – in {cfg.name} mit Strg+V einfügen</span>}
+      <a href={cfg.url(prompt)} target="_blank" rel="noopener noreferrer" onClick={() => { if (!cfg.prefill) copy(); }}
         className={`inline-flex items-center gap-2 rounded-[10px] px-4 text-sm font-medium transition-colors ${small ? "h-9" : "h-10"} ${primary ? "bg-fg text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] hover:bg-white" : "border border-line bg-raised text-fg hover:bg-[#2a2a2d]"}`}>
         <Sparkles size={15} strokeWidth={1.5} />{children || `Mit ${cfg.name} auswerten`}
       </a>
@@ -840,6 +847,88 @@ function FundamentalsCrypto({ a }) {
    ANALYSE-ANSICHT
 --------------------------------------------------------------------- */
 /* ---------------------------------------------------------------------
+   KI-ANTWORT DIREKT IN DER APP (Gemini)
+--------------------------------------------------------------------- */
+/* Kleines, sicheres Markdown: Überschriften, Listen, Fett, Tabellen – als React-Elemente */
+function inlineMd(t) {
+  return t.split(/(\*\*[^*]+\*\*)/g).map((x, i) => x.startsWith("**") && x.endsWith("**") ? <strong key={i} className="font-medium text-fg">{x.slice(2, -2)}</strong> : x.replace(/\*([^*]+)\*/g, "$1"));
+}
+function Md({ text }) {
+  const lines = text.replace(/\r/g, "").split("\n"), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i].trimEnd();
+    if (!l.trim()) continue;
+    if (/^\s*\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) { rows.push(lines[i]); i++; }
+      i--;
+      const cells = rows.filter(r => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map(r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+      out.push(<div key={i} className="my-3 overflow-x-auto"><table className="w-full text-left text-sm"><tbody>{cells.map((c, ri) => <tr key={ri} className={ri === 0 ? "border-b border-line-strong text-xs text-fg2" : "border-b border-line"}>{c.map((v, ci) => <td key={ci} className="px-2 py-1.5 align-top">{inlineMd(v)}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    const h = l.match(/^#{1,6}\s+(.*)/);
+    if (h || /^\*\*[^*]+\*\*:?$/.test(l.trim())) { out.push(<h4 key={i} className="mt-4 mb-1 text-sm font-medium text-fg first:mt-0">{(h ? h[1] : l.trim()).replace(/\*\*/g, "").replace(/:$/, "")}</h4>); continue; }
+    const li = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (li) { out.push(<div key={i} className="flex gap-2.5 text-sm leading-6 text-fg2"><span className="mt-2.5 size-1 shrink-0 rounded-full bg-fg3" /><span>{inlineMd(li[1])}</span></div>); continue; }
+    out.push(<p key={i} className="text-sm leading-6 text-fg2">{inlineMd(l)}</p>);
+  }
+  return <div className="space-y-1.5">{out}</div>;
+}
+function useInsight(prompt, cacheKey) {
+  const key = `kwai:${cacheKey}:${new Date().toLocaleDateString("de-DE")}`;
+  const [st, setSt] = useState(() => { const c = store.get(key, null); return c ? { status: "ok", ...c } : { status: "idle" }; });
+  useEffect(() => { const c = store.get(key, null); setSt(c ? { status: "ok", ...c } : { status: "idle" }); }, [key]);
+  const run = async () => {
+    setSt({ status: "loading" });
+    try { const r = await live.askGemini(prompt); store.set(key, r); setSt({ status: "ok", ...r }); }
+    catch (e) { setSt({ status: "error", error: e }); }
+  };
+  return [st, run];
+}
+function InsightBody({ st, run, onSettings, emptyText }) {
+  const hasKey = !!live.getKeys().gemini;
+  if (!hasKey) return (
+    <div className="text-sm leading-6 text-fg2">
+      <p>{emptyText} Dafür brauchst du einen kostenlosen Schlüssel von Google Gemini.</p>
+      <KeyLinks ids={["gemini"]} className="mt-2" />
+      {onSettings && <button onClick={onSettings} className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-xs text-fg transition-colors hover:bg-[#2a2a2d]"><KeyRound size={14} strokeWidth={1.5} />Schlüssel eintragen</button>}
+    </div>
+  );
+  if (st.status === "idle") return <button onClick={run} className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-fg px-4 text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)]"><Sparkles size={15} strokeWidth={1.5} />Einschätzung von Gemini holen</button>;
+  if (st.status === "loading") return <div className="flex items-center gap-3 text-sm text-fg2"><RefreshCw size={15} strokeWidth={1.5} className="animate-spin" />Gemini wertet die Daten aus …</div>;
+  if (st.status === "error") return (
+    <div className="text-sm leading-6 text-fg2">
+      <div className="flex items-center gap-2 text-fg"><AlertTriangle size={15} strokeWidth={1.5} className="text-fg3" />{st.error.kind === "limit" ? "Gemini-Limit erreicht" : st.error.kind === "key" ? "Gemini-Schlüssel ungültig" : "Gemini hat nicht geantwortet"}</div>
+      <p className="mt-1 font-mono text-[11px] text-fg3">{st.error.message}</p>
+      <button onClick={run} className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-xs">Nochmal versuchen</button>
+    </div>
+  );
+  return (
+    <div>
+      <Md text={st.text} />
+      {st.sources?.length > 0 && (
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="mb-1.5 text-xs text-fg2">Quellen</div>
+          <ul className="space-y-1">{st.sources.slice(0, 5).map((x, i) => <li key={i} className="truncate text-xs"><a href={x.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{x.title}</a></li>)}</ul>
+        </div>
+      )}
+      <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-fg3">
+        <span className="font-mono">Gemini · {ago(st.at)}{st.search ? " · mit Websuche" : ""}</span>
+        <button onClick={run} className="inline-flex items-center gap-1 hover:text-fg"><RefreshCw size={12} strokeWidth={1.5} />neu erstellen</button>
+      </div>
+    </div>
+  );
+}
+function InsightPanel({ a, ai, onSettings }) {
+  const [st, run] = useInsight(buildPrompt(flat(a), "short"), refId(a.ref));
+  return (
+    <Panel title="KI-Einschätzung" aside={<AiLink prompt={buildPrompt(flat(a))} ai={ai} small>{`Ausführlich mit ${(AI[ai] || AI.claude).name}`}</AiLink>}>
+      <InsightBody st={st} run={run} onSettings={onSettings} emptyText="Hier kann Gemini die Zahlen dieser Seite direkt in der App einschätzen." />
+    </Panel>
+  );
+}
+
+/* ---------------------------------------------------------------------
    BEGRÜSSUNG & ZITAT DES TAGES
 --------------------------------------------------------------------- */
 const QUOTES = [
@@ -929,6 +1018,7 @@ function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings, name
         <ValuationPanel a={a} ai={ai} />
         <SentimentPanel a={a} onSettings={onSettings} />
       </div>
+      <InsightPanel a={a} ai={ai} onSettings={onSettings} />
       {ref_.kind === "stock" && <FundamentalsStock a={a} ai={ai} onSettings={onSettings} />}
       {ref_.kind === "etf" && <FundamentalsEtf a={a} onSettings={onSettings} />}
       {ref_.kind === "crypto" && <FundamentalsCrypto a={a} />}
@@ -1042,9 +1132,9 @@ function KeyRow({ id, value, onChange }) {
   const [show, setShow] = useState(false), [test, setTest] = useState(null);
   const run = async () => { setTest({ busy: true }); setTest(await live.testKey(id, value.trim())); };
   return (
-    <div className="py-3.5 short:py-2.5">
+    <div className="py-3.5 short:py-2">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`k-${id}`} className="text-sm text-fg">{p.name} <span className="text-xs text-fg2">· {p.hint}</span></label>
+        <label htmlFor={`k-${id}`} className="text-sm text-fg">{p.name} <span className="text-xs text-fg2 short:hidden">· {p.hint}</span></label>
         <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-accent hover:underline">{shortUrl(p.url)}<ExternalLink size={11} strokeWidth={1.5} /></a>
       </div>
       <div className="mt-2 flex gap-2">
@@ -1069,7 +1159,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
       <h1 className="text-2xl font-medium">Einstellungen</h1>
       <div className="grid items-start gap-5 short:gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <Panel title="Datenquellen" aside={<span className="text-xs text-fg3">nur auf diesem Rechner gespeichert</span>}>
-        <p className="text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">Vier kostenlose Dienste, jeder Schlüssel ist in zwei Minuten erstellt. Mit Finnhub und Twelve Data läuft schon das meiste.</p>
+        <p className="text-sm leading-6 text-fg2 short:hidden">Vier kostenlose Datendienste und optional Gemini für die KI-Einschätzung. Jeder Schlüssel ist in zwei Minuten erstellt.</p>
         <div className="mt-1 divide-y divide-line">
           {Object.keys(PROVIDERS).map(id => <KeyRow key={id} id={id} value={keys[id] || ""} onChange={v => setKeysState(k => ({ ...k, [id]: v }))} />)}
         </div>
@@ -1081,11 +1171,11 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
       </Panel>
       <div className="space-y-5 short:space-y-4">
       <Panel title="KI-Auswertung">
-        <p className="text-sm leading-6 text-fg2 short:hidden">„Auswerten“ und „Recherchieren“ öffnen deine KI mit allen Zahlen der Seite, über dein eigenes Konto.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 short:mt-0">
+        <p className="text-sm leading-6 text-fg2 short:hidden">Für die Knöpfe „Auswerten“ und „Recherchieren“. Gemini und Copilot bekommen den Auftrag per Zwischenablage.</p>
+        <div className="mt-3 grid grid-cols-3 gap-2 short:mt-0">
           {Object.entries(AI).map(([id, c]) => (
             <button key={id} onClick={() => set("ai")(id)} aria-pressed={settings.ai === id}
-              className={`flex h-11 items-center justify-center gap-2 rounded-[10px] border text-sm transition-colors ${settings.ai === id ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>
+              className={`flex h-10 items-center justify-center gap-1.5 rounded-[10px] border text-sm transition-colors ${settings.ai === id ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>
               {settings.ai === id && <Check size={15} strokeWidth={1.75} className="text-accent" />}{c.name}
             </button>
           ))}
@@ -1120,6 +1210,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "1.8", date: "18.12.2026", items: ["KI-Einschätzung direkt in der Analyse, mit kostenlosem Gemini-Schlüssel und Websuche", "Anlageplaner: Vorschlag auch direkt in der App über Gemini", "Mehr KIs zur Auswahl: Claude, ChatGPT, Gemini, Copilot und Perplexity", "Antworten werden pro Tag gespeichert und lassen sich neu erstellen"] },
   { v: "1.7", date: "18.12.2026", items: ["Neuer Anlageplaner: Betrag, Dauer, Risiko und Interessen eingeben", "Aktuelle Daten der Beobachtungsliste fließen automatisch in den Auftrag ein", "Claude oder ChatGPT erstellt daraus einen konkreten Aufteilungsvorschlag in Euro"] },
   { v: "1.6", date: "18.12.2026", items: ["Persönliche Begrüßung mit deinem Namen, passend zur Tageszeit", "Zitat des Tages aus Börse, Aktien, ETF, Bitcoin und Krypto, mit Knopf für ein anderes Zitat", "Name beim ersten Start oder jederzeit in den Einstellungen eintragen", "Begrüßung in den Einstellungen abschaltbar"] },
   { v: "1.5", date: "18.12.2026", items: ["Keine Demo-Daten mehr: KursWerk zeigt von Anfang an nur echte Daten", "Start-Bildschirme, Infos, Einstellungen und Feedback passen ohne Scrollen auf 14- bis 17-Zoll-Bildschirme", "Das Fenster passt sich beim ersten Start an die Bildschirmgröße an", "Ohne Schlüssel laufen Kryptowährungen sofort, für Aktien gibt es direkte Links zu den Schlüsseln"] },
@@ -1132,7 +1223,7 @@ const CHANGELOG = [
 const SETUP_TIPS = [
   { icon: KeyRound, title: "Kostenlose Schlüssel eintragen", text: "Ohne Schlüssel lädt KursWerk nur Kryptowährungen. Für Aktien und ETFs trägst du die Schlüssel unter Einstellungen → Datenquellen ein.", links: ["finnhub", "twelvedata", "alphavantage", "coingecko"] },
   { icon: Check, title: "Jeden Schlüssel testen", text: "Nach dem Einfügen auf „Testen“ klicken. „Verbunden“ in Grün heißt, alles passt. Danach „Speichern“ nicht vergessen." },
-  { icon: Sparkles, title: "KI-Auswertung vorbereiten", text: "Unter Einstellungen → KI-Auswertung Claude oder ChatGPT wählen und im Browser dort angemeldet sein. Der kostenlose Tarif reicht." },
+  { icon: Sparkles, title: "KI-Auswertung vorbereiten", text: "Unter Einstellungen Claude, ChatGPT, Gemini, Copilot oder Perplexity wählen. Mit einem kostenlosen Gemini-Schlüssel erscheint die Einschätzung sogar direkt in der App.", links: ["gemini"] },
   { icon: Star, title: "Werte mit dem Stern merken", text: "Der Stern neben dem Namen legt einen Wert in die Beobachtungsliste. Mit der Taste / springst du in die Suche." },
   { icon: RefreshCw, title: "Tageslimits im Blick behalten", text: "Alpha Vantage erlaubt 25 Abrufe am Tag, das reicht für etwa 6 neue Aktien. Bereits geladene Werte bleiben einen Tag gespeichert." },
   { icon: Info, title: "Erklärungen nutzen", text: "Das kleine i neben Fachbegriffen erklärt sie. Wenn du sie nicht mehr brauchst, kannst du sie in den Einstellungen ausblenden." }
@@ -1394,7 +1485,7 @@ const RISK = [
   ["high", "Mutig", "Hohe Rendite-Chance, große Schwankungen ok"]
 ];
 const INTERESTS = ["Breite ETFs", "Einzelaktien", "Dividenden", "Technologie", "Nachhaltigkeit", "Bitcoin", "Andere Kryptowährungen", "Tagesgeld als Reserve"];
-function PlannerView({ watch, ai }) {
+function PlannerView({ watch, ai, onSettings }) {
   const [p, setP] = useState(() => ({ amount: 20000, mode: "once", monthly: 200, years: 10, risk: "mid", interests: ["Breite ETFs", "Einzelaktien", "Bitcoin"], notes: "", useWatch: true, ...store.get("kw_planner", {}) }));
   useEffect(() => store.set("kw_planner", p), [p]);
   const set = k => v => setP(o => ({ ...o, [k]: v }));
@@ -1427,6 +1518,9 @@ function PlannerView({ watch, ai }) {
   }, [p, rows, watch]); // eslint-disable-line
   const cfg = AI[ai] || AI.claude;
   const loaded = watch.filter(r => rows[refId(r)]?.quote).length;
+  const [st, run] = useInsight(prompt, `plan-${p.amount}-${p.mode}-${p.monthly}-${p.years}-${p.risk}-${p.interests.join("+")}-${p.notes.length}`);
+  const [modal, setModal] = useState(false);
+  const openGemini = () => { setModal(true); if (st.status === "idle" && live.getKeys().gemini) run(); };
 
   return (
     <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
@@ -1487,8 +1581,9 @@ function PlannerView({ watch, ai }) {
               </li>
             ); }) : <li className="py-3 text-xs text-fg3">Die Beobachtungsliste ist leer. Mit dem Stern in der Analyse fügst du Werte hinzu.</li>}
           </ul>
-          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <AiLink prompt={prompt} ai={ai} primary>Anlagevorschlag mit {cfg.name} erstellen</AiLink>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <AiLink prompt={prompt} ai={ai} primary>Vorschlag mit {cfg.name} erstellen</AiLink>
+            <button onClick={openGemini} className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm font-medium transition-colors hover:bg-[#2a2a2d]"><Sparkles size={15} strokeWidth={1.5} />Direkt hier mit Gemini</button>
           </div>
           <details className="mt-3 text-xs text-fg2">
             <summary className="cursor-pointer select-none">Auftrag an {cfg.name} ansehen</summary>
@@ -1497,6 +1592,17 @@ function PlannerView({ watch, ai }) {
           <p className="mt-3 text-xs leading-5 text-fg3">{cfg.name} recherchiert aktuelle Kurse und Kennzahlen selbst. Die Entscheidung liegt bei dir.</p>
         </Panel>
       </div>
+      {modal && createPortal(
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" onClick={e => e.target === e.currentTarget && setModal(false)} onKeyDown={e => e.key === "Escape" && setModal(false)} tabIndex={-1} ref={el => el?.focus()}>
+          <div className="pop flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-2xl border border-line-strong bg-card shadow-[0_24px_64px_rgba(0,0,0,.6)]">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <h2 className="text-sm font-medium">Anlagevorschlag von Gemini · {eur(p.amount)}{p.mode === "plan" ? ` + ${eur(p.monthly)}/Monat` : ""} · {p.years} J.</h2>
+              <button onClick={() => setModal(false)} aria-label="Schließen" className="grid size-8 place-items-center rounded-lg text-fg3 hover:bg-raised hover:text-fg"><X size={16} strokeWidth={1.5} /></button>
+            </div>
+            <div className="min-h-0 overflow-y-auto px-5 py-4"><InsightBody st={st} run={run} onSettings={() => { setModal(false); onSettings(); }} emptyText="Gemini kann den Vorschlag direkt hier in der App erstellen." /></div>
+          </div>
+        </div>, document.body
+      )}
     </div>
   );
 }
@@ -1649,7 +1755,7 @@ export default function App() {
           </header>
           <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12 short:md:pt-5 short:md:pb-6">
             {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} name={userName} onName={saveName} />}
-            {tab === "planer" && <PlannerView watch={watch} ai={settings.ai} />}
+            {tab === "planer" && <PlannerView watch={watch} ai={settings.ai} onSettings={toSettings} />}
             {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
             {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} />}
             {tab === "feedback" && <FeedbackView current={current} />}

@@ -15,17 +15,19 @@ export const PROVIDERS = {
   finnhub: { name: "Finnhub", url: "https://finnhub.io/register", hint: "Kurs, Kennzahlen, Analysten, News" },
   twelvedata: { name: "Twelve Data", url: "https://twelvedata.com/pricing", hint: "Kursverlauf für den Chart" },
   alphavantage: { name: "Alpha Vantage", url: "https://www.alphavantage.co/support/#api-key", hint: "Quartalszahlen, Kursziel, Stimmung" },
-  coingecko: { name: "CoinGecko", url: "https://www.coingecko.com/en/api/pricing", hint: "Kryptowährungen, Schlüssel optional" }
+  coingecko: { name: "CoinGecko", url: "https://www.coingecko.com/en/api/pricing", hint: "Kryptowährungen, Schlüssel optional" },
+  gemini: { name: "Google Gemini", url: "https://aistudio.google.com/apikey", hint: "KI-Einschätzung direkt in der App, optional", ai: true }
 };
+export const DATA_PROVIDERS = Object.keys(PROVIDERS).filter(k => !PROVIDERS[k].ai);
 
 export const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-export const getKeys = () => store.get("kw_keys", { finnhub: "", twelvedata: "", alphavantage: "", coingecko: "" });
+export const getKeys = () => ({ finnhub: "", twelvedata: "", alphavantage: "", coingecko: "", gemini: "", ...store.get("kw_keys", {}) });
 export const setKeys = k => store.set("kw_keys", k);
-export const hasAnyKey = () => Object.values(getKeys()).some(Boolean);
+export const hasAnyKey = () => { const k = getKeys(); return DATA_PROVIDERS.some(p => k[p]); };
 
 /* ---------- Fehlerarten ---------- */
 export class LimitError extends Error { constructor(p) { super(`${PROVIDERS[p].name}: Abruflimit erreicht`); this.provider = p; this.kind = "limit"; } }
@@ -355,7 +357,8 @@ export async function testKey(p, key) {
     finnhub: `https://finnhub.io/api/v1/quote?symbol=AAPL&token=${key}`,
     twelvedata: `https://api.twelvedata.com/api_usage?apikey=${key}`,
     alphavantage: `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM&apikey=${key}`,
-    coingecko: `https://api.coingecko.com/api/v3/ping${key ? `?x_cg_demo_api_key=${key}` : ""}`
+    coingecko: `https://api.coingecko.com/api/v3/ping${key ? `?x_cg_demo_api_key=${key}` : ""}`,
+    gemini: `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`
   };
   const res = await fetch(urls[p]).catch(() => null);
   if (!res) return { ok: false, msg: "Nicht erreichbar" };
@@ -367,4 +370,39 @@ export async function testKey(p, key) {
   if (p === "twelvedata" && j.status === "error") return { ok: false, msg: "Schlüssel ungültig" };
   if (p === "finnhub" && j.error) return { ok: false, msg: "Schlüssel ungültig" };
   return { ok: true, msg: "Verbunden" };
+}
+
+/* =====================================================================
+   GOOGLE GEMINI – KI-Einschätzung direkt in der App (Gratis-Stufe)
+   Versucht zuerst mit Google-Suche (aktuelle Quellen), sonst ohne.
+   ===================================================================== */
+const GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
+export async function askGemini(prompt) {
+  const k = getKeys().gemini;
+  if (!k) throw new KeyError("gemini", "Gemini: Schlüssel fehlt");
+  let lastErr = null;
+  for (const m of GEMINI_MODELS) {
+    for (const search of [true, false]) {
+      const body = { contents: [{ role: "user", parts: [{ text: prompt }] }], ...(search ? { tools: [{ google_search: {} }] } : {}) };
+      let res;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(k)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      } catch { throw new DataError("gemini", "nicht erreichbar"); }
+      if (res.status === 429) { lastErr = new LimitError("gemini"); continue; }
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = j?.error?.message || "";
+        if (/api key/i.test(msg)) throw new KeyError("gemini", "Gemini: Schlüssel ungültig");
+        lastErr = new DataError("gemini", msg.slice(0, 80) || `Fehler ${res.status}`);
+        if (res.status === 404) break; // Modell gibt es nicht → nächstes Modell
+        continue;
+      }
+      const c = j.candidates?.[0];
+      const text = (c?.content?.parts || []).map(x => x.text || "").join("").trim();
+      if (!text) { lastErr = new DataError("gemini", "leere Antwort"); continue; }
+      const sources = (c.groundingMetadata?.groundingChunks || []).map(g => g.web).filter(w => w && /^https?:/.test(w.uri)).map(w => ({ title: w.title || w.uri, url: w.uri }));
+      return { text, sources, model: m, search, at: Date.now() };
+    }
+  }
+  throw lastErr || new DataError("gemini", "keine Antwort");
 }

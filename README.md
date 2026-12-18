@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.7</sub>
+# KursWerk <sub>v1.8</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-**[KursWerk-Setup-1.7.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.7.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
+**[KursWerk-Setup-1.8.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.8.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
@@ -16,6 +16,7 @@ Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil di
 | Twelve Data | Kursverlauf, Suche | https://twelvedata.com/pricing |
 | Alpha Vantage | Quartalszahlen, Kursziel, Stimmung | https://www.alphavantage.co/support/#api-key |
 | CoinGecko | Kryptowährungen (optional) | https://www.coingecko.com/en/api/pricing |
+| Google Gemini | KI-Einschätzung direkt in der App (optional) | https://aistudio.google.com/apikey |
 
 Die Schlüssel werden in der App unter **Einstellungen → Datenquellen** eingetragen und bleiben nur auf dem jeweiligen Rechner. Ohne Schlüssel laufen nur Kryptowährungen (CoinGecko).
 
