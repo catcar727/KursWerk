@@ -8,12 +8,12 @@ import {
   Search, TrendingUp, TrendingDown, Info, Settings, MessageSquare, ChartLine, Check, X, Minus,
   ArrowUpRight, ArrowDownRight, Building2, Target, Users, Gauge, Star, KeyRound, ExternalLink,
   Copy, Sparkles, Eye, EyeOff, RefreshCw, AlertTriangle, Trash2,
-  BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send
+  BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send, PiggyBank
 } from "lucide-react";
 import * as live from "./data.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.6";
+export const APP_VERSION = "1.7";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -1120,6 +1120,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "1.7", date: "18.12.2026", items: ["Neuer Anlageplaner: Betrag, Dauer, Risiko und Interessen eingeben", "Aktuelle Daten der Beobachtungsliste fließen automatisch in den Auftrag ein", "Claude oder ChatGPT erstellt daraus einen konkreten Aufteilungsvorschlag in Euro"] },
   { v: "1.6", date: "18.12.2026", items: ["Persönliche Begrüßung mit deinem Namen, passend zur Tageszeit", "Zitat des Tages aus Börse, Aktien, ETF, Bitcoin und Krypto, mit Knopf für ein anderes Zitat", "Name beim ersten Start oder jederzeit in den Einstellungen eintragen", "Begrüßung in den Einstellungen abschaltbar"] },
   { v: "1.5", date: "18.12.2026", items: ["Keine Demo-Daten mehr: KursWerk zeigt von Anfang an nur echte Daten", "Start-Bildschirme, Infos, Einstellungen und Feedback passen ohne Scrollen auf 14- bis 17-Zoll-Bildschirme", "Das Fenster passt sich beim ersten Start an die Bildschirmgröße an", "Ohne Schlüssel laufen Kryptowährungen sofort, für Aktien gibt es direkte Links zu den Schlüsseln"] },
   { v: "1.4", date: "18.12.2026", items: ["Einstellungstipps beim Start, dauerhaft abschaltbar", "Neuigkeiten-Bildschirm einmalig nach jedem Update", "Neuer Bereich „Infos“ mit Tipps, allen Neuigkeiten und Begriffserklärungen", "Feedback mit Vorlagen, Versand per E-Mail oder über Teilen", "Updates kommen jetzt direkt aus dem GitHub-Repo"] },
@@ -1294,7 +1295,7 @@ function InfoView({ onSettings, onShowTips }) {
       )}
       {sec === "neu" && (
         <div className="grid items-start gap-4 short:gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {CHANGELOG.map((c, i) => (
+          {CHANGELOG.slice(0, 2).map((c, i) => (
             <section key={c.v} className="rounded-2xl border border-line bg-card p-5 short:p-4">
               <div className="flex items-baseline gap-3">
                 <h3 className="text-sm font-medium">Version {c.v}</h3>
@@ -1304,6 +1305,17 @@ function InfoView({ onSettings, onShowTips }) {
               <ul className="mt-3 space-y-1.5 short:mt-2 short:space-y-1">{c.items.map(n => <li key={n} className="flex gap-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5"><Check size={15} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
             </section>
           ))}
+          <section className="rounded-2xl border border-line bg-card p-5 short:p-4">
+            <h3 className="text-sm font-medium">Frühere Versionen</h3>
+            <ul className="mt-3 space-y-2 short:mt-2 short:space-y-1.5">
+              {CHANGELOG.slice(2).map(c => (
+                <li key={c.v} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2 text-sm leading-5">
+                  <span className="font-mono text-[11px] leading-5 text-fg3">{c.v}</span>
+                  <span className="line-clamp-2 text-fg2 short:line-clamp-1 short:text-[13px]">{c.items.join(" · ")}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       )}
       {sec === "begriffe" && (
@@ -1350,6 +1362,145 @@ const TEMPLATES = [
   { id: "praise", icon: ThumbsUp, title: "Lob", subject: "Lob",
     body: "Was gefällt dir an KursWerk?\n\n" }
 ];
+/* ---------------------------------------------------------------------
+   ANLAGEPLANER – Vorschlag mit Claude oder ChatGPT
+   Sammelt Kennzahlen der Beobachtungsliste und das Anlageprofil und
+   öffnet die KI mit einem fertigen Auftrag.
+--------------------------------------------------------------------- */
+function usePlannerData(list) {
+  const [rows, setRows] = useState({});
+  useEffect(() => {
+    let alive = true;
+    list.forEach(async r => {
+      const id = refId(r), S = src(r);
+      const get = async fn => { try { return (await fn()).data; } catch { return null; } };
+      const [quote, profile, target, yr] = await Promise.all([
+        get(() => S.loadQuote(r)),
+        r.kind !== "crypto" ? get(() => S.loadProfile(r)) : null,
+        r.kind === "stock" ? get(() => S.loadTarget(r)) : null,
+        (async () => { try { const x = await S.loadSeries(r, "1J"); return x; } catch { return null; } })()
+      ]);
+      const phase = yr ? marketPhase(yr.data, yr.weekly) : null;
+      const valuation = evaluate({ ref: r, quote, profile, target, phase });
+      if (alive) setRows(o => ({ ...o, [id]: { quote, profile, target, phase, valuation } }));
+    });
+    return () => { alive = false; };
+  }, [list.map(refId).join()]); // eslint-disable-line
+  return rows;
+}
+const RISK = [
+  ["low", "Vorsichtig", "Werterhalt zuerst, kleine Schwankungen"],
+  ["mid", "Ausgewogen", "Wachstum mit vertretbaren Schwankungen"],
+  ["high", "Mutig", "Hohe Rendite-Chance, große Schwankungen ok"]
+];
+const INTERESTS = ["Breite ETFs", "Einzelaktien", "Dividenden", "Technologie", "Nachhaltigkeit", "Bitcoin", "Andere Kryptowährungen", "Tagesgeld als Reserve"];
+function PlannerView({ watch, ai }) {
+  const [p, setP] = useState(() => ({ amount: 20000, mode: "once", monthly: 200, years: 10, risk: "mid", interests: ["Breite ETFs", "Einzelaktien", "Bitcoin"], notes: "", useWatch: true, ...store.get("kw_planner", {}) }));
+  useEffect(() => store.set("kw_planner", p), [p]);
+  const set = k => v => setP(o => ({ ...o, [k]: v }));
+  const rows = usePlannerData(watch);
+  const eur = v => `${nf(v, 0)} €`;
+  const toggle = i => set("interests")(p.interests.includes(i) ? p.interests.filter(x => x !== i) : [...p.interests, i]);
+
+  const prompt = useMemo(() => {
+    const L = [];
+    L.push(`Ich möchte ${p.mode === "plan" ? `${eur(p.amount)} einmalig und zusätzlich ${eur(p.monthly)} pro Monat per Sparplan` : `${eur(p.amount)} einmalig`} anlegen. Anlagedauer: ${p.years} Jahre. Risikobereitschaft: ${RISK.find(r => r[0] === p.risk)[1]} (${RISK.find(r => r[0] === p.risk)[2]}).`);
+    if (p.interests.length) L.push(`Interessiert mich: ${p.interests.join(", ")}.`);
+    if (p.notes.trim()) L.push(`Weitere Wünsche oder Vorhandenes: ${p.notes.trim()}`);
+    L.push("Ich wohne in Deutschland und lege in Euro an. Mir ist klar, dass das spekulativ ist und zu Verlusten führen kann.");
+    if (p.useWatch) {
+      const lines = watch.map(r => {
+        const d = rows[refId(r)]; if (!d?.quote) return null;
+        const v = d.valuation, ph = d.phase;
+        return `- ${d.profile?.name || r.name} (${r.symbol}, ${TYPE_LABEL[r.kind]}): Kurs ${fmtPrice(d.quote.price, d.quote.currency)}${ph ? `, ${ph.phase === "bull" ? "Aufwärtstrend" : ph.phase === "bear" ? "Abwärtstrend" : "seitwärts"}, ${fmtPct(ph.distance, 0)} zur 200-Tage-Linie, ${fmtPct(ph.fromHigh, 0)} zum 52-W-Hoch` : ""}${d.profile?.pe ? `, KGV ${nf(d.profile.pe, 1)}` : ""}${d.target?.avg ? `, Ø Kursziel ${fmtPrice(d.target.avg, d.quote.currency)}` : ""}${v ? `, App-Bewertung ${valuationOf(v.score).text}` : ""}`;
+      }).filter(Boolean);
+      if (lines.length) { L.push("", `Aktuelle Daten meiner Beobachtungsliste (KursWerk, ${new Date().toLocaleDateString("de-DE")}):`, ...lines); }
+    }
+    L.push("", "Bitte erstelle mir einen konkreten Anlagevorschlag:",
+      "1. Aufteilung in Prozent und Euro auf konkrete Anlagen (mit Name, ISIN oder Kürzel), gern auch über meine Beobachtungsliste hinaus.",
+      "2. Begründung je Position in 1–2 Sätzen, auf Basis aktueller Zahlen (bitte aktuell recherchieren und Quellen nennen).",
+      "3. Ob ich alles auf einmal oder gestaffelt investieren sollte, und warum.",
+      "4. Eine vorsichtigere und eine mutigere Variante als kurze Alternative.",
+      "5. Die drei größten Risiken dieses Vorschlags und woran ich merke, dass ich umschichten sollte.",
+      "Antworte auf Deutsch, übersichtlich mit einer Tabelle für die Aufteilung.");
+    return L.join("\n");
+  }, [p, rows, watch]); // eslint-disable-line
+  const cfg = AI[ai] || AI.claude;
+  const loaded = watch.filter(r => rows[refId(r)]?.quote).length;
+
+  return (
+    <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
+      <div className="flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
+        <h1 className="text-2xl font-medium">Anlageplaner</h1>
+        <p className="text-sm text-fg2">Dein Profil plus aktuelle Daten, ausgewertet von {cfg.name}</p>
+      </div>
+      <div className="grid items-start gap-5 short:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Panel title="1. Was möchtest du anlegen">
+          <div className="grid gap-4 short:gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pl-amount" className="text-xs text-fg2">Betrag einmalig</label>
+              <div className="mt-1.5 flex h-11 items-center rounded-[10px] border border-line bg-base px-3 focus-within:border-line-strong">
+                <input id="pl-amount" type="number" min="0" step="500" value={p.amount} onChange={e => set("amount")(Math.max(0, +e.target.value || 0))} className="num min-w-0 flex-1 bg-transparent text-lg font-medium outline-none" />
+                <span className="text-fg2">€</span>
+              </div>
+              <div className="mt-2 flex gap-1.5">{[5000, 10000, 20000, 50000].map(v => <button key={v} onClick={() => set("amount")(v)} className={`num h-7 flex-1 rounded-md text-xs transition-colors ${p.amount === v ? "bg-raised text-fg" : "text-fg3 hover:text-fg"}`}>{nf(v / 1000, 0)} T</button>)}</div>
+            </div>
+            <div>
+              <span className="text-xs text-fg2">Anlagedauer</span>
+              <div className="num mt-1.5 flex h-11 items-center text-lg font-medium">{p.years} {p.years === 1 ? "Jahr" : "Jahre"}</div>
+              <input type="range" min="1" max="30" value={p.years} onChange={e => set("years")(+e.target.value)} aria-label="Anlagedauer in Jahren" className="mt-1 w-full accent-[#7aa7ff]" />
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 short:mt-3">
+            <div role="radiogroup" className="flex rounded-[10px] border border-line bg-base p-0.5">
+              {[["once", "Nur einmalig"], ["plan", "Plus Sparplan"]].map(([id, l]) => <button key={id} role="radio" aria-checked={p.mode === id} onClick={() => set("mode")(id)} className={`h-8 rounded-lg px-3 text-xs font-medium transition-colors ${p.mode === id ? "bg-raised text-fg" : "text-fg3 hover:text-fg"}`}>{l}</button>)}
+            </div>
+            {p.mode === "plan" && <label className="flex items-center gap-2 text-sm text-fg2"><input type="number" min="0" step="25" value={p.monthly} onChange={e => set("monthly")(Math.max(0, +e.target.value || 0))} className="num h-9 w-24 rounded-[10px] border border-line bg-base px-3 text-sm text-fg outline-none focus:border-line-strong" /> € pro Monat</label>}
+          </div>
+          <div className="mt-5 text-xs text-fg2 short:mt-4">Risikobereitschaft</div>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+            {RISK.map(([id, t, d]) => (
+              <button key={id} onClick={() => set("risk")(id)} aria-pressed={p.risk === id}
+                className={`rounded-[10px] border px-3 py-2.5 text-left transition-colors short:py-2 ${p.risk === id ? "border-accent/50 bg-accent/10" : "border-line hover:bg-base"}`}>
+                <div className="text-sm font-medium">{t}</div><div className="mt-0.5 text-xs leading-4 text-fg2">{d}</div>
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 text-xs text-fg2 short:mt-4">Was interessiert dich</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {INTERESTS.map(i => { const on = p.interests.includes(i); return <button key={i} onClick={() => toggle(i)} aria-pressed={on} className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors ${on ? "border-accent/40 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>{on && <Check size={13} strokeWidth={2} className="text-accent" />}{i}</button>; })}
+          </div>
+          <input value={p.notes} onChange={e => set("notes")(e.target.value)} placeholder="Optional: Wünsche, vorhandene Anlagen, Ausschlüsse" className="mt-4 h-10 w-full rounded-[10px] border border-line bg-base px-3 text-sm outline-none placeholder:text-fg3 focus:border-line-strong short:mt-3" />
+        </Panel>
+        <Panel title="2. Datengrundlage und Vorschlag" aside={<span className="num text-xs text-fg3">{loaded} von {watch.length} geladen</span>}>
+          <label className="flex cursor-pointer items-center gap-3 text-sm text-fg2 select-none">
+            <input type="checkbox" checked={p.useWatch} onChange={e => set("useWatch")(e.target.checked)} className="peer sr-only" />
+            <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${p.useWatch ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{p.useWatch && <Check size={14} strokeWidth={2.25} />}</span>
+            Daten meiner Beobachtungsliste mitschicken
+          </label>
+          <ul className={`mt-3 max-h-[clamp(8rem,calc(100dvh-30rem),18rem)] divide-y divide-line overflow-y-auto rounded-[10px] border border-line bg-base px-3 ${p.useWatch ? "" : "opacity-40"}`}>
+            {watch.length ? watch.map(r => { const d = rows[refId(r)], v = d?.valuation; return (
+              <li key={refId(r)} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2 text-sm">
+                <span className="min-w-0 truncate">{r.name} <span className="font-mono text-[11px] text-fg3">{r.symbol}</span></span>
+                <span className="num text-xs text-fg2">{d?.quote ? fmtPrice(d.quote.price, d.quote.currency) : d ? "keine Daten" : "lädt …"}</span>
+                <span className={`w-14 text-right text-xs ${v ? TONE_TEXT[valuationOf(v.score).tone] : "text-fg3"}`}>{v ? valuationOf(v.score).text : "–"}</span>
+              </li>
+            ); }) : <li className="py-3 text-xs text-fg3">Die Beobachtungsliste ist leer. Mit dem Stern in der Analyse fügst du Werte hinzu.</li>}
+          </ul>
+          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <AiLink prompt={prompt} ai={ai} primary>Anlagevorschlag mit {cfg.name} erstellen</AiLink>
+          </div>
+          <details className="mt-3 text-xs text-fg2">
+            <summary className="cursor-pointer select-none">Auftrag an {cfg.name} ansehen</summary>
+            <pre className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-line bg-base p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg2">{prompt}</pre>
+          </details>
+          <p className="mt-3 text-xs leading-5 text-fg3">{cfg.name} recherchiert aktuelle Kurse und Kennzahlen selbst. Die Entscheidung liegt bei dir.</p>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
 function FeedbackView({ current }) {
   const [tpl, setTpl] = useState(null);
   const [text, setText] = useState("");
@@ -1449,7 +1600,7 @@ function Wordmark({ large }) {
 /* ---------------------------------------------------------------------
    APP-SHELL
 --------------------------------------------------------------------- */
-const NAV = [["analyse", "Analyse", ChartLine], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
+const NAV = [["analyse", "Analyse", ChartLine], ["planer", "Anlageplaner", PiggyBank], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
 export default function App() {
   const [watch, setWatch] = useState(() => store.get("kw_watch", DEFAULT_WATCH));
   const [current, setCurrent] = useState(() => store.get("kw_current", live.hasAnyKey() ? DEFAULT_WATCH[1] : DEFAULT_WATCH[3]));
@@ -1498,6 +1649,7 @@ export default function App() {
           </header>
           <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12 short:md:pt-5 short:md:pb-6">
             {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} name={userName} onName={saveName} />}
+            {tab === "planer" && <PlannerView watch={watch} ai={settings.ai} />}
             {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
             {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} />}
             {tab === "feedback" && <FeedbackView current={current} />}
@@ -1505,7 +1657,7 @@ export default function App() {
         </main>
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => go(id)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
         </div>
       </nav>

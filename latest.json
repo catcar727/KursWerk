@@ -1,5 +1,5 @@
 {
-  "version": "1.6",
-  "url": "https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.6.exe",
-  "notes": "Persönliche Begrüßung mit Namen und Zitat des Tages aus Börse, Aktien und Krypto"
+  "version": "1.7",
+  "url": "https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.7.exe",
+  "notes": "Neuer Anlageplaner: Betrag, Dauer und Risiko eingeben, Claude erstellt einen Aufteilungsvorschlag"
 }

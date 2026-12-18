@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.6</sub>
+# KursWerk <sub>v1.7</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-**[KursWerk-Setup-1.6.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.6.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
+**[KursWerk-Setup-1.7.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.7.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
