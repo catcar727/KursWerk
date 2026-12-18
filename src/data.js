@@ -54,7 +54,21 @@ export function clearCache(onlyOld = false) {
 }
 
 /* ---------- HTTP mit Provider-Fehlerbehandlung ---------- */
+/* ---------- Fehlerprotokoll für Feedback (ohne Schlüssel) ---------- */
+const cleanUrl = u => { try { const x = new URL(u); const f = x.searchParams.get("function"); return x.host + x.pathname + (f ? `?function=${f}` : ""); } catch { return ""; } };
+export const diag = {
+  push(e) { const l = store.get("kw_diag", []); l.unshift({ t: Date.now(), ...e }); store.set("kw_diag", l.slice(0, 20)); },
+  list() { return store.get("kw_diag", []); },
+  ok(p) { const o = store.get("kw_diag_ok", {}); o[p] = Date.now(); store.set("kw_diag_ok", o); },
+  okMap() { return store.get("kw_diag_ok", {}); },
+  clear() { store.del("kw_diag"); },
+  cacheCount() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) if (localStorage.key(i).startsWith(CACHE_PREFIX)) n++; } catch {} return n; }
+};
 async function http(provider, url, ttl) {
+  try { const r = await httpRaw(provider, url, ttl); if (!r.cached) diag.ok(provider); return r; }
+  catch (e) { diag.push({ provider, kind: e.kind || "data", msg: String(e.message || e).slice(0, 120), url: cleanUrl(url) }); throw e; }
+}
+async function httpRaw(provider, url, ttl) {
   const hit = cacheGet(url, ttl);
   if (hit) return { json: hit.v, at: hit.t, cached: true };
   let res;
@@ -401,8 +415,11 @@ export async function askGemini(prompt) {
       const text = (c?.content?.parts || []).map(x => x.text || "").join("").trim();
       if (!text) { lastErr = new DataError("gemini", "leere Antwort"); continue; }
       const sources = (c.groundingMetadata?.groundingChunks || []).map(g => g.web).filter(w => w && /^https?:/.test(w.uri)).map(w => ({ title: w.title || w.uri, url: w.uri }));
+      diag.ok("gemini");
       return { text, sources, model: m, search, at: Date.now() };
     }
   }
-  throw lastErr || new DataError("gemini", "keine Antwort");
+  const err = lastErr || new DataError("gemini", "keine Antwort");
+  diag.push({ provider: "gemini", kind: err.kind || "data", msg: err.message, url: "generativelanguage.googleapis.com" });
+  throw err;
 }

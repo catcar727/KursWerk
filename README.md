@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.8</sub>
+# KursWerk <sub>v1.9</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-**[KursWerk-Setup-1.8.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.8.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
+**[KursWerk-Setup-1.9.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.9.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
@@ -45,5 +45,9 @@ python3 build.py          # Web-Version → dist/
 1. `APP_VERSION` und `CHANGELOG` in `src/app.jsx`, `version` in `win/package.json` und `VER`/`OutFile`/`VIProductVersion` in `win/installer.nsi` erhöhen.
 2. `./build-win.sh` ausführen und die Setup-Datei nach `releases/` kopieren (muss unter 100 MB bleiben).
 3. `version` und `url` in `latest.json` anpassen und pushen. Installierte Apps bieten das Update beim nächsten Start an.
+
+## Datenschutz
+
+Alle Daten (Schlüssel, Name, Beobachtungsliste, Einstellungen, Zwischenspeicher, Fehlerprotokoll) bleiben lokal auf dem Rechner. Kein Konto, kein Server, keine Nutzungsstatistik. Abfragen gehen direkt an die Datendienste, auf Wunsch an Google Gemini, und beim Start wird `latest.json` aus diesem Repo gelesen. Details in der App unter **Infos → Datenschutz**.
 
 Keine Anlageberatung. Die Einschätzungen sind vereinfachte, regelbasierte Auswertungen öffentlicher Daten.

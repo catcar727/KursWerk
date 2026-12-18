@@ -1,5 +1,5 @@
 {
-  "version": "1.8",
-  "url": "https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.8.exe",
-  "notes": "KI-Einschätzung direkt in der App (Gemini), mehr KIs zur Auswahl: Claude, ChatGPT, Gemini, Copilot, Perplexity"
+  "version": "1.9",
+  "url": "https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.9.exe",
+  "notes": "Feedback mit technischen Infos, Fehlerprotokoll und Bildschirmfoto, neue Datenschutz-Info"
 }

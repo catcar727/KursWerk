@@ -1,5 +1,6 @@
 // KursWerk – Windows-App (Electron-Hülle um die fertige HTML-Oberfläche)
-const { app, BrowserWindow, shell, session, dialog, ipcMain, net, screen } = require("electron");
+const { app, BrowserWindow, shell, session, dialog, ipcMain, net, screen, clipboard } = require("electron");
+const os = require("os");
 const path = require("path");
 
 const VERSION = app.getVersion();
@@ -59,6 +60,7 @@ async function checkUpdate(manual) {
       dl = (rel.assets || []).find(a => /\.exe$/i.test(a.name)) || null;
       page = rel.html_url || page;
     }
+    lastUpdate = `${new Date().toLocaleTimeString("de-DE")}: neueste Version ${latest || "?"}${latest && newer(latest, VERSION) ? " verfügbar" : ", aktuell"}`;
     if (latest && newer(latest, VERSION)) {
       const asset = dl;
       const { response } = await dialog.showMessageBox(win, {
@@ -74,6 +76,7 @@ async function checkUpdate(manual) {
       dialog.showMessageBox(win, { type: "info", title: "Keine Updates", message: "KursWerk ist aktuell", detail: `Version ${VERSION} ist die neueste Version.` });
     }
   } catch (e) {
+    lastUpdate = `${new Date().toLocaleTimeString("de-DE")}: Fehler ${e && e.message ? e.message : ""}`.trim();
     if (manual) dialog.showMessageBox(win, { type: "warning", title: "Update-Prüfung", message: "Konnte nicht nach Updates suchen", detail: "Bitte prüfe die Internetverbindung und versuche es später erneut." });
   }
 }
@@ -87,6 +90,18 @@ async function downloadAndRun(url, name) {
 }
 
 ipcMain.handle("check-update", (_e, manual) => checkUpdate(manual));
+
+// Systeminfos und Bildschirmfoto für das Feedback
+let lastShot = null, lastUpdate = "noch nicht geprüft";
+const winName = () => { if (process.platform !== "win32") return `${os.type()} ${os.release()}`; const b = +(os.release().split(".")[2] || 0); return `Windows ${b >= 22000 ? "11" : "10"} (Build ${b})`; };
+ipcMain.handle("sysinfo", () => {
+  const d = screen.getPrimaryDisplay();
+  return { os: winName(), arch: os.arch(), electron: process.versions.electron, chrome: process.versions.chrome, locale: app.getLocale(),
+    screen: `${Math.round(d.size.width * d.scaleFactor)}×${Math.round(d.size.height * d.scaleFactor)} @ ${Math.round(d.scaleFactor * 100)} %`,
+    window: win ? `${win.getSize().join("×")}${win.isMaximized() ? " maximiert" : ""}` : "–", ram: `${Math.round(os.totalmem() / 1073741824)} GB`, update: lastUpdate };
+});
+ipcMain.handle("snap", async () => { try { lastShot = await win.webContents.capturePage(); return true; } catch { return false; } });
+ipcMain.handle("copy-shot", () => { if (!lastShot || lastShot.isEmpty()) return false; clipboard.write({ image: lastShot }); return true; });
 app.whenReady().then(() => {
   allowApis();
   createWindow();

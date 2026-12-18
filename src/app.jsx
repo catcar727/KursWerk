@@ -14,7 +14,7 @@ import {
 import * as live from "./data.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.8";
+export const APP_VERSION = "1.9";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -1149,7 +1149,7 @@ function KeyRow({ id, value, onChange }) {
     </div>
   );
 }
-function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onName }) {
+function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onName, onPrivacy }) {
   const [keys, setKeysState] = useState(live.getKeys);
   const [saved, setSaved] = useState(false);
   const set = k => v => setSettings(s => ({ ...s, [k]: v }));
@@ -1190,7 +1190,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
           <Switch on={settings.showTargets} onChange={set("showTargets")} label="Kursziel im Chart" desc="Durchschnittliches Kursziel für die nächsten 12 Monate im Zeitraum 1J" />
         </div>
       </Panel>
-      <Panel title={`Über die App · Version ${APP_VERSION}`}>
+      <Panel title={`Über die App · Version ${APP_VERSION}`} aside={<button onClick={onPrivacy} className="text-xs text-accent hover:underline">Datenschutz</button>}>
         <div className="-mt-1 grid gap-2 sm:grid-cols-2">
           <button onClick={onIntro} className="h-10 rounded-[10px] border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Neuigkeiten anzeigen</button>
           {window.kursWerk && <button onClick={() => window.kursWerk.checkUpdate(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg sm:col-span-2"><RefreshCw size={15} strokeWidth={1.5} />Nach Updates suchen</button>}
@@ -1210,6 +1210,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onNam
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "1.9", date: "18.12.2026", items: ["Feedback schickt auf Wunsch die wichtigsten Daten mit: System, Bildschirm, Einstellungen, Datenquellen und die letzten Fehler", "Fehlerprotokoll im Hintergrund, ohne Schlüssel oder persönliche Daten", "Bildschirmfoto der letzten Ansicht zum Einfügen in die E-Mail", "Neue Datenschutz-Info unter Infos, mit Knopf zum Löschen aller lokalen Daten"] },
   { v: "1.8", date: "18.12.2026", items: ["KI-Einschätzung direkt in der Analyse, mit kostenlosem Gemini-Schlüssel und Websuche", "Anlageplaner: Vorschlag auch direkt in der App über Gemini", "Mehr KIs zur Auswahl: Claude, ChatGPT, Gemini, Copilot und Perplexity", "Antworten werden pro Tag gespeichert und lassen sich neu erstellen"] },
   { v: "1.7", date: "18.12.2026", items: ["Neuer Anlageplaner: Betrag, Dauer, Risiko und Interessen eingeben", "Aktuelle Daten der Beobachtungsliste fließen automatisch in den Auftrag ein", "Claude oder ChatGPT erstellt daraus einen konkreten Aufteilungsvorschlag in Euro"] },
   { v: "1.6", date: "18.12.2026", items: ["Persönliche Begrüßung mit deinem Namen, passend zur Tageszeit", "Zitat des Tages aus Börse, Aktien, ETF, Bitcoin und Krypto, mit Knopf für ein anderes Zitat", "Name beim ersten Start oder jederzeit in den Einstellungen eintragen", "Begrüßung in den Einstellungen abschaltbar"] },
@@ -1364,9 +1365,43 @@ function TipsScreen({ onClose, onSettings, name }) {
 /* ---------------------------------------------------------------------
    INFOS – dauerhaft zum Nachlesen
 --------------------------------------------------------------------- */
-function InfoView({ onSettings, onShowTips }) {
-  const [sec, setSec] = useState("tipps");
-  const tabs = [["tipps", "Einrichtungstipps"], ["neu", "Neuigkeiten"], ["begriffe", "Begriffe"], ["ueber", "Über KursWerk"]];
+/* ---------------------------------------------------------------------
+   DATENSCHUTZ
+--------------------------------------------------------------------- */
+const PRIVACY = [
+  { icon: KeyRound, title: "Was auf deinem Rechner bleibt", text: "Schlüssel, Name, Beobachtungsliste, Einstellungen, zwischengespeicherte Kurse, KI-Antworten und das Fehlerprotokoll liegen nur lokal in KursWerk auf diesem Rechner. Es gibt kein Konto, keinen Server des Entwicklers, keine Werbung und keine Nutzungsstatistik." },
+  { icon: ChartLine, title: "Datendienste", text: "Für Kurse und Kennzahlen fragt KursWerk Finnhub, Twelve Data, Alpha Vantage und CoinGecko direkt ab. Übertragen werden das Kürzel des Werts und dein Schlüssel, technisch bedingt auch deine IP-Adresse. Es gelten die Datenschutzregeln der Dienste." },
+  { icon: Sparkles, title: "KI-Auswertung", text: "Die Knöpfe zu Claude, ChatGPT, Gemini, Copilot oder Perplexity öffnen deinen Browser. Dort gibst du den Auftrag mit allen Zahlen der Seite und deinem Anlageprofil selbst unter deinem eigenen Konto ab. Bei der Einschätzung direkt in der App geht der Auftrag an Google Gemini; im Gratis-Tarif kann Google Eingaben zur Verbesserung seiner Dienste nutzen. Persönliche Daten außer dem Anlageprofil sind darin nicht enthalten." },
+  { icon: RefreshCw, title: "Update-Abruf", text: "Beim Start liest die App eine kleine Versionsdatei aus dem GitHub-Repo des Entwicklers. Dabei werden keine Daten über dich übertragen, außer der technisch nötigen IP-Adresse." },
+  { icon: MessageSquare, title: "Feedback", text: "Feedback geht nur raus, wenn du es selbst über dein E-Mail-Programm oder über Teilen verschickst. Technische Infos und das Fehlerprotokoll hängst du freiwillig an; sie enthalten nie Schlüssel. Ein Bildschirmfoto landet nur in der Zwischenablage und wird erst verschickt, wenn du es selbst einfügst." }
+];
+function PrivacyInfo() {
+  const [done, setDone] = useState(false);
+  const wipe = () => {
+    if (!window.confirm?.("Alle lokalen Daten von KursWerk löschen? Schlüssel, Name, Beobachtungsliste, Einstellungen und Zwischenspeicher sind danach weg.")) return;
+    try { Object.keys(localStorage).filter(k => k.startsWith("kw")).forEach(k => localStorage.removeItem(k)); } catch {}
+    setDone(true); setTimeout(() => location.reload(), 1200);
+  };
+  return (
+    <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {PRIVACY.map(t => { const Ico = t.icon; return (
+        <section key={t.title} className="rounded-2xl border border-line bg-card p-5 short:p-4">
+          <div className="flex items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-raised text-fg2"><Ico size={16} strokeWidth={1.5} /></span><h3 className="text-sm font-medium">{t.title}</h3></div>
+          <p className="mt-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">{t.text}</p>
+        </section>
+      ); })}
+      <section className="rounded-2xl border border-line bg-card p-5 short:p-4">
+        <div className="flex items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-raised text-fg2"><Trash2 size={16} strokeWidth={1.5} /></span><h3 className="text-sm font-medium">Deine Daten löschen</h3></div>
+        <p className="mt-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">Mit einem Klick entfernst du alles, was KursWerk auf diesem Rechner gespeichert hat. Beim Deinstallieren bleiben die Daten sonst erhalten. Fragen an <a href={`mailto:${FEEDBACK_MAIL}`} className="text-accent hover:underline">{FEEDBACK_MAIL}</a>.</p>
+        <button onClick={wipe} className="mt-3 inline-flex h-9 items-center gap-2 rounded-[10px] border border-neg/40 px-3 text-sm text-neg transition-colors hover:bg-neg/10">{done ? <><Check size={15} strokeWidth={1.75} />Gelöscht, App startet neu</> : <><Trash2 size={15} strokeWidth={1.5} />Alle lokalen Daten löschen</>}</button>
+      </section>
+    </div>
+  );
+}
+
+function InfoView({ onSettings, onShowTips, start = "tipps" }) {
+  const [sec, setSec] = useState(start);
+  const tabs = [["tipps", "Einrichtungstipps"], ["neu", "Neuigkeiten"], ["begriffe", "Begriffe"], ["datenschutz", "Datenschutz"], ["ueber", "Über KursWerk"]];
   return (
     <div className="enter mx-auto max-w-6xl space-y-5 short:space-y-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -1414,6 +1449,7 @@ function InfoView({ onSettings, onShowTips }) {
           {Object.values(GLOSSARY).map(([t, d]) => <div key={t} className="border-b border-line py-3 short:py-2"><dt className="text-sm font-medium">{t}</dt><dd className="mt-0.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">{d}</dd></div>)}
         </dl>
       )}
+      {sec === "datenschutz" && <PrivacyInfo />}
       {sec === "ueber" && (
         <div className="grid items-start gap-4 md:grid-cols-2">
           <Panel title="Über KursWerk">
@@ -1607,7 +1643,33 @@ function PlannerView({ watch, ai, onSettings }) {
   );
 }
 
-function FeedbackView({ current }) {
+/* Technische Infos für Feedback: System, App, Datenquellen, letzte Fehler – nie Schlüssel */
+function buildTechInfo({ current, sys, settings }) {
+  const keys = live.getKeys(), okMap = live.diag.okMap();
+  const t = x => new Date(x).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const L = ["— Technische Infos —"];
+  L.push(`KursWerk ${APP_VERSION} ${window.kursWerk ? "(Windows-App)" : "(Browser)"}`);
+  if (sys) L.push(`System: ${sys.os} ${sys.arch} · Bildschirm ${sys.screen} · Fenster ${sys.window} · RAM ${sys.ram} · Sprache ${sys.locale} · Electron ${sys.electron}`);
+  else L.push(`System: ${navigator.userAgent.match(/Windows NT [\d.]+|Mac OS X [\d_]+|Android [\d.]+|Linux/)?.[0] || "unbekannt"} · Bildschirm ${screen.width}×${screen.height} @ ${Math.round(devicePixelRatio * 100)} % · Fenster ${innerWidth}×${innerHeight} · Sprache ${navigator.language}`);
+  if (sys?.update) L.push(`Update-Abruf: ${sys.update}`);
+  if (current) L.push(`Angezeigter Wert: ${current.name} (${current.symbol}${current.exchange ? `, ${current.exchange}` : ""}, ${TYPE_LABEL[current.kind]})`);
+  if (settings) L.push(`Einstellungen: KI ${(AI[settings.ai] || AI.claude).name} · Erklärungen ${settings.showTips ? "an" : "aus"} · Begrüßung ${settings.greeting !== false ? "an" : "aus"} · Beobachtungsliste ${store.get("kw_watch", []).length} Werte`);
+  L.push("Datenquellen: " + Object.entries(PROVIDERS).map(([id, p]) => `${p.name} ${keys[id] ? "Schlüssel ja" : "kein Schlüssel"}${okMap[id] ? `, zuletzt ok ${ago(okMap[id])}` : ""}`).join(" · "));
+  L.push(`Zwischenspeicher: ${live.diag.cacheCount()} Einträge`);
+  const groups = [];
+  live.diag.list().forEach(e => {
+    const name = PROVIDERS[e.provider]?.name || (e.provider === "app" ? "App" : e.provider);
+    const msg = e.msg.startsWith(name + ": ") ? e.msg.slice(name.length + 2) : e.msg;
+    const g = groups.find(x => x.name === name && x.msg === msg);
+    if (g) g.n++; else groups.push({ name, msg, url: e.url, t: e.t, n: 1 });
+  });
+  L.push(groups.length ? "Letzte Fehler:" : "Letzte Fehler: keine");
+  groups.slice(0, 6).forEach(g => L.push(`  ${t(g.t)} ${g.name}: ${g.msg}${g.n > 1 ? ` (${g.n}×)` : ""}${g.url ? ` [${g.url}]` : ""}`));
+  L.push(`Erstellt: ${new Date().toLocaleString("de-DE")}`);
+  return L.join("\n");
+}
+
+function FeedbackView({ current, settings, onPrivacy }) {
   const [tpl, setTpl] = useState(null);
   const [text, setText] = useState("");
   const [name, setName] = useState(() => store.get("kw_fb_name", "") || store.get("kw_name", ""));
@@ -1619,8 +1681,11 @@ function FeedbackView({ current }) {
     if (dirty && !window.confirm?.("Deinen bisherigen Text durch die Vorlage ersetzen?")) { setTpl(t); return; }
     setTpl(t); setText(t.body);
   };
-  const keys = live.getKeys();
-  const techInfo = `\n\n— Technische Infos —\nKursWerk ${APP_VERSION}${window.kursWerk ? " (Windows-App)" : " (Browser)"}\nAngezeigter Wert: ${current ? `${current.name} (${current.symbol})` : "–"}\nSchlüssel eingetragen: ${Object.entries(PROVIDERS).map(([id, p]) => `${p.name} ${keys[id] ? "ja" : "nein"}`).join(", ")}\nDatum: ${new Date().toLocaleString("de-DE")}`;
+  const [sys, setSys] = useState(null);
+  const [shotMsg, setShotMsg] = useState("");
+  useEffect(() => { window.kursWerk?.sysinfo?.().then(setSys).catch(() => {}); }, []);
+  const techInfo = useMemo(() => "\n\n" + buildTechInfo({ current, sys, settings }), [current, sys, settings]);
+  const copyShot = async () => { try { const ok = await window.kursWerk.copyShot(); setShotMsg(ok ? "Bildschirmfoto kopiert – in der E-Mail mit Strg+V einfügen" : "Kein Bildschirmfoto vorhanden"); } catch { setShotMsg("Bildschirmfoto nicht möglich"); } setTimeout(() => setShotMsg(""), 4000); };
   const subject = `KursWerk ${APP_VERSION} – ${tpl ? tpl.subject : "Feedback"}`;
   const body = `${text.trim()}${name.trim() ? `\n\nViele Grüße\n${name.trim()}` : ""}${tech ? techInfo : ""}`;
   const ready = text.trim() && text.trim() !== tpl?.body.trim();
@@ -1656,6 +1721,20 @@ function FeedbackView({ current }) {
               <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${tech ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{tech && <Check size={14} strokeWidth={2.25} />}</span>
               Technische Infos anhängen <span className="text-xs text-fg3">(ohne Schlüssel)</span>
             </label>
+            <details className="mt-2 text-xs text-fg2">
+              <summary className="cursor-pointer select-none">Was wird mitgeschickt</summary>
+              <pre className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-line bg-base p-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg2">{techInfo.trim()}</pre>
+            </details>
+            {window.kursWerk?.copyShot && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 short:mt-2">
+                <button onClick={copyShot} className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-raised px-3 text-xs transition-colors hover:bg-[#2a2a2d]"><Copy size={14} strokeWidth={1.5} />Bildschirmfoto der letzten Ansicht kopieren</button>
+                {shotMsg && <span className="text-xs text-pos">{shotMsg}</span>}
+              </div>
+            )}
+            <div className="mt-2 flex flex-wrap gap-x-4 text-[11px] text-fg3">
+              <button onClick={() => { live.diag.clear(); setSys(s => s ? { ...s } : s); }} className="hover:text-fg">Fehlerprotokoll leeren</button>
+              {onPrivacy && <button onClick={onPrivacy} className="hover:text-fg">Datenschutz</button>}
+            </div>
           </div>
         </Panel>
         <Panel title="2. Nachricht und senden">
@@ -1717,12 +1796,13 @@ export default function App() {
   const [tips, setTips] = useState(() => !store.get("kw_tips_skip", false));
   const [epoch, setEpoch] = useState(0);
   const [userName, setUserName] = useState(() => store.get("kw_name", ""));
+  const [infoStart, setInfoStart] = useState("tipps");
   const saveName = n => { setUserName(n); store.set("kw_name", n); };
   useEffect(() => store.set("kw_settings", settings), [settings]);
   useEffect(() => store.set("kw_watch", watch), [watch]);
   useEffect(() => store.set("kw_current", current), [current]);
   const closeWhatsNew = () => { setWhatsNew(false); store.set("kw_intro_seen", APP_VERSION); };
-  const go = t => { setTab(t); window.scrollTo({ top: 0 }); };
+  const go = async (t, fromNav) => { if (fromNav && t === "infos") setInfoStart("tipps"); if (t === "feedback" && tab !== "feedback") { try { await window.kursWerk?.snap?.(); } catch {} } setTab(t); window.scrollTo({ top: 0 }); };
   const select = r => { setCurrent(r); go("analyse"); };
   const watched = watch.some(w => refId(w) === refId(current));
   const toggleWatch = () => setWatch(w => (watched ? w.filter(x => refId(x) !== refId(current)) : [...w, current]));
@@ -1743,7 +1823,7 @@ export default function App() {
             </div>
             <nav className="mt-3 space-y-0.5 border-t border-line pt-3">
               {NAV.map(([id, label, Ico]) => (
-                <button key={id} onClick={() => go(id)} aria-current={tab === id} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${tab === id ? "bg-raised text-fg" : "text-fg2 hover:bg-card hover:text-fg"}`}><Ico {...ICON} />{label}</button>
+                <button key={id} onClick={() => go(id, true)} aria-current={tab === id} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${tab === id ? "bg-raised text-fg" : "text-fg2 hover:bg-card hover:text-fg"}`}><Ico {...ICON} />{label}</button>
               ))}
             </nav>
           </aside>
@@ -1756,15 +1836,15 @@ export default function App() {
           <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12 short:md:pt-5 short:md:pb-6">
             {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} name={userName} onName={saveName} />}
             {tab === "planer" && <PlannerView watch={watch} ai={settings.ai} onSettings={toSettings} />}
-            {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
-            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} />}
-            {tab === "feedback" && <FeedbackView current={current} />}
+            {tab === "infos" && <InfoView key={infoStart} start={infoStart} onSettings={toSettings} onShowTips={showTipsAgain} />}
+            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} onPrivacy={() => { setInfoStart("datenschutz"); go("infos"); }} />}
+            {tab === "feedback" && <FeedbackView current={current} settings={settings} onPrivacy={() => { setInfoStart("datenschutz"); go("infos"); }} />}
           </div>
         </main>
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         <div className="grid grid-cols-5">
-          {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => go(id)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
+          {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => go(id, true)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
         </div>
       </nav>
     </TipsContext.Provider>
