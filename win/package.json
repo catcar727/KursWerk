@@ -1,0 +1,53 @@
+{
+  "name": "kurswerk",
+  "version": "1.3.0",
+  "description": "KursWerk – Aktien, ETFs und Krypto verständlich analysiert",
+  "main": "main.js",
+  "keywords": [],
+  "author": "Christian Hitzler",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "resedit": "^3.1.1"
+  },
+  "productName": "KursWerk",
+  "build": {
+    "appId": "de.hitzler.kurswerk",
+    "productName": "KursWerk",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "afterPack": "./afterPack.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KursWerk",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "KursWerk-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

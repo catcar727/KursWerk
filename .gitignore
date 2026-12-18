@@ -1,0 +1,8 @@
+node_modules/
+win/node_modules/
+win/release/
+win/app/
+dist/app.js
+dist/app.css
+dist/*.zip
+dist/*.exe

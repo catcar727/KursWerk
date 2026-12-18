@@ -1,0 +1,81 @@
+// KursWerk – Windows-App (Electron-Hülle um die fertige HTML-Oberfläche)
+const { app, BrowserWindow, shell, session, dialog, ipcMain, net } = require("electron");
+const path = require("path");
+
+const VERSION = app.getVersion();
+const REPO = "catcar727/KursWerk"; // GitHub-Repo mit Releases für den Update-Abruf
+const API_HOSTS = ["finnhub.io", "api.twelvedata.com", "www.alphavantage.co", "api.coingecko.com"];
+let win;
+
+app.setAppUserModelId("de.hitzler.kurswerk");
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 900, minHeight: 640,
+    title: `KursWerk ${VERSION}`, backgroundColor: "#141415", icon: path.join(__dirname, "build", "icon.png"),
+    autoHideMenuBar: true, show: false,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true }
+  });
+  win.removeMenu();
+  win.loadFile(path.join(__dirname, "app", "index.html"));
+  win.once("ready-to-show", () => win.show());
+  // Links (Claude, ChatGPT, News, Anbieter) im Standardbrowser öffnen
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto):/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file:")) { e.preventDefault(); shell.openExternal(url); } });
+}
+
+// Die Datendienste dürfen ohne Browser-Sperre (CORS) abgefragt werden
+function allowApis() {
+  const urls = API_HOSTS.map(h => `https://${h}/*`);
+  session.defaultSession.webRequest.onHeadersReceived({ urls }, (d, cb) => {
+    const h = { ...d.responseHeaders };
+    Object.keys(h).forEach(k => { if (k.toLowerCase().startsWith("access-control-allow-")) delete h[k]; });
+    h["Access-Control-Allow-Origin"] = ["*"];
+    cb({ responseHeaders: h });
+  });
+}
+
+// Update-Abruf bei jedem Start: neueste Version auf GitHub prüfen und fragen
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
+async function checkUpdate(manual) {
+  try {
+    const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "KursWerk" } });
+    if (!res.ok) throw new Error(String(res.status));
+    const rel = await res.json();
+    const latest = String(rel.tag_name || "").replace(/^v/i, "");
+    if (latest && newer(latest, VERSION)) {
+      const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+      const { response } = await dialog.showMessageBox(win, {
+        type: "info", buttons: ["Jetzt aktualisieren", "Später"], defaultId: 0, cancelId: 1,
+        title: "Update verfügbar", message: `KursWerk ${latest} ist verfügbar`,
+        detail: `Installiert ist Version ${VERSION}. Das Update wird heruntergeladen und der Installer gestartet. Nach der Installation öffnet sich KursWerk automatisch mit einer Übersicht der Neuerungen.`
+      });
+      if (response === 0) {
+        if (asset) await downloadAndRun(asset.browser_download_url, asset.name);
+        else shell.openExternal(rel.html_url);
+      }
+    } else if (manual) {
+      dialog.showMessageBox(win, { type: "info", title: "Keine Updates", message: "KursWerk ist aktuell", detail: `Version ${VERSION} ist die neueste Version.` });
+    }
+  } catch (e) {
+    if (manual) dialog.showMessageBox(win, { type: "warning", title: "Update-Prüfung", message: "Konnte nicht nach Updates suchen", detail: "Bitte prüfe die Internetverbindung und versuche es später erneut." });
+  }
+}
+async function downloadAndRun(url, name) {
+  const fs = require("fs");
+  const file = path.join(app.getPath("temp"), name);
+  const res = await net.fetch(url);
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  await shell.openPath(file); // Installer starten (installiert und öffnet die App danach neu)
+  setTimeout(() => app.quit(), 800);
+}
+
+ipcMain.handle("check-update", (_e, manual) => checkUpdate(manual));
+app.whenReady().then(() => {
+  allowApis();
+  createWindow();
+  setTimeout(() => checkUpdate(false), 2500);
+});
+app.on("window-all-closed", () => app.quit());
