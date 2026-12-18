@@ -1,10 +1,10 @@
-# KursWerk <sub>v1.3</sub>
+# KursWerk <sub>v1.4</sub>
 
 Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen: Trend (Bullen- oder Bärenmarkt), Bewertung („Günstig oder teuer“), Quartalszahlen, Analysten, Kursziel und News – mit KI-Auswertung über Claude oder ChatGPT.
 
 ## Download
 
-Die aktuelle Windows-Version liegt unter **[Releases](../../releases/latest)**: `KursWerk-Setup-1.3.exe` herunterladen und starten. Die App sucht bei jedem Start hier nach Updates.
+**[KursWerk-Setup-1.4.exe herunterladen](https://github.com/catcar727/KursWerk/raw/main/releases/KursWerk-Setup-1.4.exe)** und starten. Die App sucht bei jedem Start über `latest.json` in diesem Repo nach Updates.
 
 Windows warnt beim ersten Start vor einem „unbekannten Herausgeber“, weil die App nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
 
@@ -29,6 +29,8 @@ Die Schlüssel werden in der App unter **Einstellungen → Datenquellen** einget
 | `build.py` | Baut `dist/kurswerk-<Version>.html` (eine Datei, alles eingebettet) |
 | `win/` | Windows-App: Electron-Hülle, Update-Abruf, Installer (NSIS) |
 | `build-win.sh` | Baut `win/release/KursWerk-Setup-<Version>.exe` |
+| `releases/` | Fertige Setup-Dateien |
+| `latest.json` | Neueste Version und Download-Link für den Update-Abruf |
 
 ## Bauen
 
@@ -40,8 +42,8 @@ python3 build.py          # Web-Version → dist/
 
 ## Neue Version veröffentlichen
 
-1. `APP_VERSION` in `src/app.jsx`, `version` in `win/package.json` und `VER`/`OutFile`/`VIProductVersion` in `win/installer.nsi` erhöhen.
-2. `./build-win.sh` ausführen.
-3. Release mit Tag `v<Version>` (z. B. `v1.4`) anlegen und die Setup-Datei anhängen. Die installierten Apps bieten das Update beim nächsten Start an.
+1. `APP_VERSION` und `CHANGELOG` in `src/app.jsx`, `version` in `win/package.json` und `VER`/`OutFile`/`VIProductVersion` in `win/installer.nsi` erhöhen.
+2. `./build-win.sh` ausführen und die Setup-Datei nach `releases/` kopieren (muss unter 100 MB bleiben).
+3. `version` und `url` in `latest.json` anpassen und pushen. Installierte Apps bieten das Update beim nächsten Start an.
 
 Keine Anlageberatung. Die Einschätzungen sind vereinfachte, regelbasierte Auswertungen öffentlicher Daten.
