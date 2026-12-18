@@ -1,12 +1,13 @@
 ; KursWerk – Windows-Installer (pro Benutzer, ohne Adminrechte)
 Unicode true
 SetCompressor /SOLID lzma
+SetCompressorDictSize 64
 !define APP "KursWerk"
-!define VER "1.3.0"
+!define VER "1.4.0"
 !define EXE "KursWerk.exe"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\de.hitzler.kurswerk"
 Name "${APP} ${VER}"
-OutFile "release\KursWerk-Setup-1.3.exe"
+OutFile "release\KursWerk-Setup-1.4.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 RequestExecutionLevel user
 Icon "build\icon.ico"
@@ -14,7 +15,7 @@ UninstallIcon "build\icon.ico"
 BrandingText "${APP} ${VER}"
 ShowInstDetails nevershow
 AutoCloseWindow true
-VIProductVersion "1.3.0.0"
+VIProductVersion "1.4.0.0"
 VIAddVersionKey "ProductName" "${APP}"
 VIAddVersionKey "FileDescription" "${APP} Installer"
 VIAddVersionKey "CompanyName" "Christian Hitzler"

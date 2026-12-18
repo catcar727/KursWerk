@@ -3,7 +3,8 @@ const { app, BrowserWindow, shell, session, dialog, ipcMain, net } = require("el
 const path = require("path");
 
 const VERSION = app.getVersion();
-const REPO = "catcar727/KursWerk"; // GitHub-Repo mit Releases für den Update-Abruf
+const REPO = "catcar727/kurswerk"; // GitHub-Repo für den Update-Abruf
+const LATEST = `https://raw.githubusercontent.com/${REPO}/main/latest.json`; // { version, url, notes }
 const API_HOSTS = ["finnhub.io", "api.twelvedata.com", "www.alphavantage.co", "api.coingecko.com"];
 let win;
 
@@ -41,12 +42,22 @@ function allowApis() {
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
 async function checkUpdate(manual) {
   try {
-    const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "KursWerk" } });
-    if (!res.ok) throw new Error(String(res.status));
-    const rel = await res.json();
-    const latest = String(rel.tag_name || "").replace(/^v/i, "");
+    // 1. latest.json im Repo (Setup-Datei liegt im Ordner releases/), 2. sonst GitHub-Releases
+    let latest = "", dl = null, page = `https://github.com/${REPO}`;
+    try {
+      const r = await net.fetch(`${LATEST}?t=${Date.now()}`, { headers: { "User-Agent": "KursWerk", "Cache-Control": "no-cache" } });
+      if (r.ok) { const j = await r.json(); latest = String(j.version || ""); dl = j.url ? { browser_download_url: j.url, name: j.url.split("/").pop() } : null; }
+    } catch {}
+    if (!latest) {
+      const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "KursWerk" } });
+      if (!res.ok) throw new Error(String(res.status));
+      const rel = await res.json();
+      latest = String(rel.tag_name || "").replace(/^v/i, "");
+      dl = (rel.assets || []).find(a => /\.exe$/i.test(a.name)) || null;
+      page = rel.html_url || page;
+    }
     if (latest && newer(latest, VERSION)) {
-      const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+      const asset = dl;
       const { response } = await dialog.showMessageBox(win, {
         type: "info", buttons: ["Jetzt aktualisieren", "Später"], defaultId: 0, cancelId: 1,
         title: "Update verfügbar", message: `KursWerk ${latest} ist verfügbar`,
@@ -54,7 +65,7 @@ async function checkUpdate(manual) {
       });
       if (response === 0) {
         if (asset) await downloadAndRun(asset.browser_download_url, asset.name);
-        else shell.openExternal(rel.html_url);
+        else shell.openExternal(page);
       }
     } else if (manual) {
       dialog.showMessageBox(win, { type: "info", title: "Keine Updates", message: "KursWerk ist aktuell", detail: `Version ${VERSION} ist die neueste Version.` });

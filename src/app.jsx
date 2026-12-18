@@ -7,13 +7,14 @@ import React, { useState, useEffect, useMemo, useRef, useLayoutEffect, useCallba
 import {
   Search, TrendingUp, TrendingDown, Info, Settings, MessageSquare, ChartLine, Check, X, Minus,
   ArrowUpRight, ArrowDownRight, Building2, Target, Users, Gauge, Star, KeyRound, ExternalLink,
-  Copy, Sparkles, Eye, EyeOff, RefreshCw, AlertTriangle, Trash2
+  Copy, Sparkles, Eye, EyeOff, RefreshCw, AlertTriangle, Trash2,
+  BookOpen, Lightbulb, Share2, Mail, Bug, ThumbsUp, SearchX, MessageCircle, Send
 } from "lucide-react";
 import * as live from "./data.js";
 import { demo, isDemoRef } from "./demo.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.3";
+export const APP_VERSION = "1.4";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -1036,7 +1037,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
           <div className="flex justify-between py-3"><dt className="text-fg2">Datenquellen</dt><dd className="text-right">Finnhub, Twelve Data, Alpha Vantage, CoinGecko</dd></div>
         </dl>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <button onClick={onIntro} className="h-10 rounded-[10px] border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Infos zur App anzeigen</button>
+          <button onClick={onIntro} className="h-10 rounded-[10px] border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Neuigkeiten anzeigen</button>
           {window.kursWerk && <button onClick={() => window.kursWerk.checkUpdate(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg sm:col-span-2"><RefreshCw size={15} strokeWidth={1.5} />Nach Updates suchen</button>}
           <button onClick={() => { live.clearCache(); onKeysSaved(); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg"><Trash2 size={15} strokeWidth={1.5} />Zwischenspeicher leeren</button>
         </div>
@@ -1048,32 +1049,270 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
 /* ---------------------------------------------------------------------
    FEEDBACK & START-INFO
 --------------------------------------------------------------------- */
-const FEEDBACK_OPTIONS = ["Fehler gefunden", "Zahl wirkt falsch", "Erklärung unklar", "Wert wird nicht gefunden", "Idee für eine Funktion", "Gefällt mir"];
-function FeedbackView() {
-  const [sel, setSel] = useState([]), [text, setText] = useState(""), [copied, setCopied] = useState(false);
-  const toggle = o => setSel(s => (s.includes(o) ? s.filter(x => x !== o) : [...s, o]));
-  const body = `KursWerk ${APP_VERSION} – Feedback\n\nThemen: ${sel.join(", ") || "–"}\n\n${text}`;
-  const copy = async () => { try { await navigator.clipboard.writeText(body); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {} };
+/* ---------------------------------------------------------------------
+   INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
+--------------------------------------------------------------------- */
+const CHANGELOG = [
+  { v: "1.4", date: "18.12.2026", items: ["Einstellungstipps beim Start, dauerhaft abschaltbar", "Neuigkeiten-Bildschirm einmalig nach jedem Update", "Neuer Bereich „Infos“ mit Tipps, allen Neuigkeiten und Begriffserklärungen", "Feedback mit Vorlagen, Versand per E-Mail oder über Teilen", "Updates kommen jetzt direkt aus dem GitHub-Repo"] },
+  { v: "1.3", date: "18.12.2026", items: ["Eigene Windows-App mit Fenster, Startmenü-Eintrag und Desktop-Symbol", "Sucht beim Start nach Updates und fragt vor der Installation", "Links zu den kostenlosen Schlüsseln direkt in der App"] },
+  { v: "1.2", date: "18.12.2026", items: ["Echte Kurse aus Finnhub, Twelve Data, Alpha Vantage und CoinGecko", "Suche nach allen Aktien, ETFs und Kryptowährungen", "Beobachtungsliste mit Stern", "KI-Auswertung mit Claude oder ChatGPT"] },
+  { v: "1.1", date: "18.12.2026", items: ["Neues Design mit Seitenleiste und großem Chart", "Kursziele als Fächer im Chart"] },
+  { v: "1.0", date: "18.12.2026", items: ["Erste Version mit Demo-Daten"] }
+];
+const SETUP_TIPS = [
+  { icon: KeyRound, title: "Kostenlose Schlüssel eintragen", text: "Ohne Schlüssel zeigt KursWerk nur Beispielwerte. Unter Einstellungen → Datenquellen trägst du sie ein.", links: ["finnhub", "twelvedata", "alphavantage", "coingecko"] },
+  { icon: Check, title: "Jeden Schlüssel testen", text: "Nach dem Einfügen auf „Testen“ klicken. „Verbunden“ in Grün heißt, alles passt. Danach „Speichern“ nicht vergessen." },
+  { icon: Sparkles, title: "KI-Auswertung vorbereiten", text: "Unter Einstellungen → KI-Auswertung Claude oder ChatGPT wählen und im Browser dort angemeldet sein. Der kostenlose Tarif reicht." },
+  { icon: Star, title: "Werte mit dem Stern merken", text: "Der Stern neben dem Namen legt einen Wert in die Beobachtungsliste. Mit der Taste / springst du in die Suche." },
+  { icon: RefreshCw, title: "Tageslimits im Blick behalten", text: "Alpha Vantage erlaubt 25 Abrufe am Tag, das reicht für etwa 6 neue Aktien. Bereits geladene Werte bleiben einen Tag gespeichert." },
+  { icon: Info, title: "Erklärungen nutzen", text: "Das kleine i neben Fachbegriffen erklärt sie. Wenn du sie nicht mehr brauchst, kannst du sie in den Einstellungen ausblenden." }
+];
+
+function TipList({ tips = SETUP_TIPS, compact }) {
   return (
-    <div className="enter mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-medium">Feedback</h1>
-      <Panel>
-        <div className="text-sm text-fg">Worum geht es</div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {FEEDBACK_OPTIONS.map(o => { const on = sel.includes(o); return (
-            <button key={o} onClick={() => toggle(o)} aria-pressed={on} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors ${on ? "border-accent/40 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>{on && <Check size={14} strokeWidth={1.75} className="text-accent" />}{o}</button>
+    <ul className="divide-y divide-line">
+      {tips.map(t => { const Ico = t.icon; return (
+        <li key={t.title} className={`flex gap-4 ${compact ? "py-4" : "py-5"}`}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised text-fg2"><Ico size={17} strokeWidth={1.5} /></span>
+          <div className="min-w-0">
+            <div className="text-sm font-medium">{t.title}</div>
+            <p className="mt-1 text-sm leading-6 text-fg2">{t.text}</p>
+            {t.links && <KeyLinks ids={t.links} className="mt-2" />}
+          </div>
+        </li>
+      ); })}
+    </ul>
+  );
+}
+function Changes({ entries }) {
+  return (
+    <div className="space-y-8">
+      {entries.map((c, i) => (
+        <section key={c.v}>
+          <div className="flex items-baseline gap-3">
+            <h3 className="text-base font-medium">Version {c.v}</h3>
+            <span className="font-mono text-[11px] text-fg3">{c.date}</span>
+            {i === 0 && c.v === APP_VERSION && <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] text-accent">installiert</span>}
+          </div>
+          <ul className="mt-3 space-y-2">{c.items.map(n => <li key={n} className="flex gap-3 text-sm leading-6 text-fg2"><Check size={16} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Vollbild-Rahmen für Start-Bildschirme ---------- */
+function StartScreen({ children, footer }) {
+  return (
+    <div className="fixed inset-0 z-[60] overflow-y-auto bg-page">
+      <div className="enter mx-auto flex min-h-full max-w-xl flex-col px-6 pt-14 pb-8">
+        {children}
+        <div className="mt-auto pt-10">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+/* Einmalig nach jeder neuen Version: Umfang + Neuigkeiten */
+function WhatsNewScreen({ onClose }) {
+  const scope = [
+    [TrendingUp, "Trend auf einen Blick", "Bullen- oder Bärenmarkt anhand der 200-Tage-Linie"],
+    [Gauge, "Günstig oder teuer", "Bewertungsskala mit nachvollziehbarer Begründung"],
+    [Building2, "Quartalszahlen", "Umsatz, Gewinn und EPS zu Vorquartal und Vorjahr"],
+    [Users, "Analysten und News", "Empfehlungen, Kursziel, Stimmung und Schlagzeilen"],
+    [Sparkles, "KI-Auswertung", "Ein Klick öffnet Claude oder ChatGPT mit allen Zahlen"]
+  ];
+  return (
+    <StartScreen footer={<button onClick={onClose} className="h-12 w-full rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Weiter</button>}>
+      <Wordmark large />
+      <p className="mt-4 text-base leading-7 text-fg2">Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
+      <h2 className="mt-10 mb-3 text-sm font-medium">Neu in Version {APP_VERSION}</h2>
+      <Changes entries={CHANGELOG.slice(0, 1)} />
+      <h2 className="mt-10 mb-1 text-sm font-medium">Das kann KursWerk</h2>
+      <ul className="divide-y divide-line">
+        {scope.map(([Ico, t, d]) => <li key={t} className="flex gap-4 py-3.5"><Ico size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-fg2" /><div><div className="text-sm font-medium">{t}</div><div className="mt-0.5 text-sm text-fg2">{d}</div></div></li>)}
+      </ul>
+      <p className="mt-6 text-xs text-fg3">Alle Neuigkeiten findest du jederzeit unter Infos.</p>
+    </StartScreen>
+  );
+}
+
+/* Bei jedem Start, bis „nicht mehr anzeigen“ angehakt ist */
+function TipsScreen({ onClose, onSettings }) {
+  const [skip, setSkip] = useState(false);
+  const done = go => { if (skip) store.set("kw_tips_skip", true); onClose(); if (go) onSettings(); };
+  return (
+    <StartScreen footer={
+      <div className="space-y-4">
+        <label className="flex cursor-pointer items-center gap-3 text-sm text-fg2 select-none">
+          <input type="checkbox" checked={skip} onChange={e => setSkip(e.target.checked)} className="peer sr-only" />
+          <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${skip ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{skip && <Check size={14} strokeWidth={2.25} />}</span>
+          Diese Tipps beim Start nicht mehr anzeigen
+        </label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button onClick={() => done(true)} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]"><Settings size={16} strokeWidth={1.5} />Zu den Einstellungen</button>
+          <button onClick={() => done(false)} className="h-12 rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Los geht's</button>
+        </div>
+        <p className="text-center text-xs text-fg3">Die Tipps stehen auch dauerhaft unter Infos.</p>
+      </div>
+    }>
+      <div className="flex items-center gap-3 text-fg2"><Lightbulb size={20} strokeWidth={1.5} /><span className="text-sm">Tipps zur Einrichtung</span></div>
+      <h1 className="mt-3 text-3xl font-medium tracking-[-0.01em]">So holst du alles aus KursWerk</h1>
+      <p className="mt-3 text-base leading-7 text-fg2">Sechs kurze Hinweise, damit echte Kurse und die KI-Auswertung von Anfang an funktionieren.</p>
+      <div className="mt-6"><TipList /></div>
+    </StartScreen>
+  );
+}
+
+/* ---------------------------------------------------------------------
+   INFOS – dauerhaft zum Nachlesen
+--------------------------------------------------------------------- */
+function InfoView({ onSettings, onShowTips }) {
+  const [sec, setSec] = useState("tipps");
+  const tabs = [["tipps", "Einrichtungstipps"], ["neu", "Neuigkeiten"], ["begriffe", "Begriffe"], ["ueber", "Über KursWerk"]];
+  return (
+    <div className="enter mx-auto max-w-3xl space-y-6">
+      <h1 className="text-2xl font-medium">Infos</h1>
+      <div role="tablist" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
+        {tabs.map(([id, l]) => <button key={id} role="tab" aria-selected={sec === id} onClick={() => setSec(id)} className={`h-9 shrink-0 rounded-lg px-3 text-sm transition-colors ${sec === id ? "bg-raised text-fg" : "text-fg2 hover:text-fg"}`}>{l}</button>)}
+      </div>
+      {sec === "tipps" && (
+        <Panel title="Tipps zur Einrichtung" aside={<button onClick={onShowTips} className="text-xs text-accent hover:underline">Beim Start wieder anzeigen</button>}>
+          <div className="-my-4"><TipList compact /></div>
+          <button onClick={onSettings} className="mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm transition-colors hover:bg-[#2a2a2d]"><Settings size={15} strokeWidth={1.5} />Zu den Einstellungen</button>
+        </Panel>
+      )}
+      {sec === "neu" && <Panel title="Neuigkeiten aller Versionen"><Changes entries={CHANGELOG} /></Panel>}
+      {sec === "begriffe" && (
+        <Panel title="Begriffe einfach erklärt">
+          <dl className="-my-3 divide-y divide-line">
+            {Object.values(GLOSSARY).map(([t, d]) => <div key={t} className="grid gap-1 py-3 md:grid-cols-[180px_minmax(0,1fr)] md:gap-6"><dt className="text-sm font-medium">{t}</dt><dd className="text-sm leading-6 text-fg2">{d}</dd></div>)}
+          </dl>
+        </Panel>
+      )}
+      {sec === "ueber" && (
+        <Panel title="Über KursWerk">
+          <p className="text-sm leading-6 text-fg2">KursWerk zeigt zu Aktien, ETFs und Kryptowährungen Trend, Bewertung, Quartalszahlen, Analysten und News und bereitet alles für eine KI-Auswertung vor. Die Daten kommen von Finnhub, Twelve Data, Alpha Vantage und CoinGecko.</p>
+          <dl className="mt-5 divide-y divide-line text-sm">
+            <div className="flex justify-between py-3"><dt className="text-fg2">Version</dt><dd className="font-mono">{APP_VERSION}</dd></div>
+            <div className="flex justify-between py-3"><dt className="text-fg2">Entwickler</dt><dd>Christian Hitzler</dd></div>
+            <div className="flex justify-between gap-4 py-3"><dt className="text-fg2">Kontakt</dt><dd><a href={`mailto:${FEEDBACK_MAIL}`} className="text-accent hover:underline">{FEEDBACK_MAIL}</a></dd></div>
+          </dl>
+          <p className="mt-5 text-xs leading-5 text-fg3">Keine Anlageberatung. Die Einschätzungen sind vereinfachte, regelbasierte Auswertungen öffentlicher Daten und ersetzen keine eigene Prüfung.</p>
+        </Panel>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------
+   FEEDBACK mit Vorlagen, E-Mail und Teilen
+--------------------------------------------------------------------- */
+const FEEDBACK_MAIL = "chrishitzler@web.de";
+const TEMPLATES = [
+  { id: "bug", icon: Bug, title: "Fehler melden", subject: "Fehler",
+    body: "Was ist passiert?\n\n\nWas hast du vorher gemacht?\n\n\nWas hättest du erwartet?\n\n" },
+  { id: "data", icon: AlertTriangle, title: "Zahl wirkt falsch", subject: "Zahl wirkt falsch",
+    body: "Welcher Wert (Name oder Kürzel)?\n\n\nWelche Zahl wirkt falsch, und in welchem Bereich?\n\n\nWas wäre richtig, und woher weißt du das?\n\n" },
+  { id: "search", icon: SearchX, title: "Wert wird nicht gefunden", subject: "Wert nicht gefunden",
+    body: "Welchen Wert hast du gesucht (Name, Kürzel oder ISIN)?\n\n\nAn welcher Börse wird er gehandelt?\n\n" },
+  { id: "keys", icon: KeyRound, title: "Problem mit Schlüsseln", subject: "Problem mit Schlüsseln",
+    body: "Bei welchem Dienst (Finnhub, Twelve Data, Alpha Vantage, CoinGecko)?\n\n\nWelche Meldung zeigt die App beim Testen?\n\n" },
+  { id: "unclear", icon: Info, title: "Etwas ist unklar", subject: "Frage",
+    body: "Was ist unklar oder schwer zu verstehen?\n\n\nWo in der App?\n\n" },
+  { id: "idea", icon: Lightbulb, title: "Idee für eine Funktion", subject: "Idee",
+    body: "Was soll KursWerk zusätzlich können?\n\n\nWofür würdest du es nutzen?\n\n" },
+  { id: "praise", icon: ThumbsUp, title: "Lob", subject: "Lob",
+    body: "Was gefällt dir an KursWerk?\n\n" }
+];
+function FeedbackView({ current }) {
+  const [tpl, setTpl] = useState(null);
+  const [text, setText] = useState("");
+  const [name, setName] = useState(() => store.get("kw_fb_name", ""));
+  const [tech, setTech] = useState(true);
+  const [msg, setMsg] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const pick = t => {
+    const dirty = text.trim() && !TEMPLATES.some(x => x.body === text);
+    if (dirty && !window.confirm?.("Deinen bisherigen Text durch die Vorlage ersetzen?")) { setTpl(t); return; }
+    setTpl(t); setText(t.body);
+  };
+  const keys = live.getKeys();
+  const techInfo = `\n\n— Technische Infos —\nKursWerk ${APP_VERSION}${window.kursWerk ? " (Windows-App)" : " (Browser)"}\nAngezeigter Wert: ${current ? `${current.name} (${current.symbol})` : "–"}\nSchlüssel eingetragen: ${Object.entries(PROVIDERS).map(([id, p]) => `${p.name} ${keys[id] ? "ja" : "nein"}`).join(", ")}\nDatum: ${new Date().toLocaleString("de-DE")}`;
+  const subject = `KursWerk ${APP_VERSION} – ${tpl ? tpl.subject : "Feedback"}`;
+  const body = `${text.trim()}${name.trim() ? `\n\nViele Grüße\n${name.trim()}` : ""}${tech ? techInfo : ""}`;
+  const ready = text.trim() && text.trim() !== tpl?.body.trim();
+  const flash = m => { setMsg(m); setTimeout(() => setMsg(""), 2500); };
+  useEffect(() => store.set("kw_fb_name", name), [name]);
+  const mailUrl = to => `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ title: subject, text: body }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+    setShareOpen(o => !o);
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(`${subject}\n\n${body}`); flash("Text kopiert"); } catch { flash("Kopieren nicht möglich"); } setShareOpen(false); };
+  return (
+    <div className="enter mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-medium">Feedback</h1>
+        <p className="mt-2 text-sm leading-6 text-fg2">Fehler, Fragen oder Ideen gehen direkt an Christian Hitzler. Wähle eine Vorlage, ergänze ein paar Sätze und schicke es per E-Mail oder über Teilen.</p>
+      </div>
+      <Panel title="1. Worum geht es">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {TEMPLATES.map(t => { const Ico = t.icon, on = tpl?.id === t.id; return (
+            <button key={t.id} onClick={() => pick(t)} aria-pressed={on}
+              className={`flex h-12 items-center gap-3 rounded-[10px] border px-3 text-left text-sm transition-colors ${on ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:bg-base hover:text-fg"}`}>
+              <Ico size={16} strokeWidth={1.5} className={on ? "text-accent" : "text-fg3"} />{t.title}
+            </button>
           ); })}
         </div>
-        <label className="mt-6 block text-sm text-fg" htmlFor="fb">Beschreibung <span className="text-fg3">optional</span></label>
-        <textarea id="fb" value={text} onChange={e => setText(e.target.value)} rows={4} placeholder="Was ist dir aufgefallen" className="mt-2 w-full resize-none rounded-[10px] border border-line bg-base p-3 text-sm leading-6 outline-none transition-colors placeholder:text-fg3 focus:border-line-strong" />
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <a href={`mailto:?subject=${encodeURIComponent(`KursWerk ${APP_VERSION} Feedback`)}&body=${encodeURIComponent(body)}`} className={`inline-flex h-11 items-center justify-center rounded-[10px] bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ${!sel.length && !text.trim() ? "pointer-events-none opacity-30" : ""}`}>Per E-Mail senden</a>
-          <button onClick={copy} disabled={!sel.length && !text.trim()} className="inline-flex h-11 items-center justify-center gap-2 rounded-[10px] border border-line bg-raised text-sm disabled:opacity-30">{copied ? <><Check size={15} strokeWidth={1.75} className="text-pos" />Kopiert</> : <><Copy size={15} strokeWidth={1.5} />Text kopieren</>}</button>
+      </Panel>
+      <Panel title="2. Deine Nachricht">
+        <textarea id="fb" value={text} onChange={e => setText(e.target.value)} rows={10} placeholder="Wähle oben eine Vorlage oder schreib einfach los"
+          className="w-full resize-y rounded-[10px] border border-line bg-base p-3 text-sm leading-6 outline-none transition-colors placeholder:text-fg3 focus:border-line-strong" />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="fb-name" className="text-xs text-fg2">Dein Name <span className="text-fg3">optional</span></label>
+            <input id="fb-name" value={name} onChange={e => setName(e.target.value)} className="mt-1.5 h-10 w-full rounded-[10px] border border-line bg-base px-3 text-sm outline-none focus:border-line-strong" />
+          </div>
+          <label className="flex cursor-pointer items-center gap-3 self-end pb-2 text-sm text-fg2 select-none">
+            <input type="checkbox" checked={tech} onChange={e => setTech(e.target.checked)} className="peer sr-only" />
+            <span className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent ${tech ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-base"}`}>{tech && <Check size={14} strokeWidth={2.25} />}</span>
+            Technische Infos anhängen <span className="text-xs text-fg3">(ohne Schlüssel)</span>
+          </label>
         </div>
+      </Panel>
+      <Panel title="3. Senden">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <a href={ready ? mailUrl(FEEDBACK_MAIL) : undefined} aria-disabled={!ready}
+            className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] ${ready ? "" : "pointer-events-none opacity-30"}`}>
+            <Mail size={16} strokeWidth={1.5} />Per E-Mail an Chris
+          </a>
+          <div className="relative">
+            <button onClick={share} disabled={!ready} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d] disabled:opacity-30">
+              <Share2 size={16} strokeWidth={1.5} />Teilen
+            </button>
+            {shareOpen && ready && (
+              <div className="pop absolute inset-x-0 bottom-14 z-30 rounded-xl border border-line-strong bg-raised p-1 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
+                <a href={`https://wa.me/?text=${encodeURIComponent(`${subject}\n\n${body}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><MessageCircle size={16} strokeWidth={1.5} className="text-fg3" />WhatsApp</a>
+                <a href={mailUrl("")} onClick={() => setShareOpen(false)} className="flex h-10 items-center gap-3 rounded-lg px-3 text-sm hover:bg-card"><Send size={16} strokeWidth={1.5} className="text-fg3" />E-Mail an jemand anderen</a>
+                <button onClick={copy} className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-card"><Copy size={16} strokeWidth={1.5} className="text-fg3" />Text kopieren (für Teams oder Chat)</button>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-fg3">
+          <span>Empfänger: <span className="font-mono text-fg2">{FEEDBACK_MAIL}</span></span>
+          {msg ? <span className="text-pos">{msg}</span> : !ready && <span>Erst eine Nachricht schreiben</span>}
+        </div>
+        <details className="mt-4 rounded-[10px] border border-line bg-base px-4 py-3 text-xs text-fg2">
+          <summary className="cursor-pointer select-none text-fg2">Vorschau der Nachricht</summary>
+          <pre className="mt-3 font-mono text-[11px] leading-5 whitespace-pre-wrap text-fg2">{subject}{"\n\n"}{body || "–"}</pre>
+        </details>
       </Panel>
     </div>
   );
 }
+
 function Wordmark({ large }) {
   return (
     <div className="flex items-baseline gap-2">
@@ -1085,55 +1324,33 @@ function Wordmark({ large }) {
     </div>
   );
 }
-function IntroScreen({ onClose }) {
-  const scope = [
-    [TrendingUp, "Trend auf einen Blick", "Bullen- oder Bärenmarkt anhand der 200-Tage-Linie"],
-    [Gauge, "Günstig oder teuer", "Bewertungsskala mit nachvollziehbarer Begründung"],
-    [Building2, "Quartalszahlen", "Umsatz, Gewinn und EPS im Vergleich zu Vorquartal und Vorjahr"],
-    [Users, "Analysten und News", "Empfehlungen, Kursziel, Stimmung und Schlagzeilen"],
-    [Sparkles, "KI-Auswertung", "Ein Klick öffnet Claude oder ChatGPT mit allen Zahlen"]
-  ];
-  const news = ["Eigene Windows-App mit Fenster, Startmenü-Eintrag und Desktop-Symbol", "Sucht beim Start nach Updates und fragt, ob sie installiert werden sollen", "Echte Kurse aus Finnhub, Twelve Data, Alpha Vantage und CoinGecko", "KI-Auswertung mit deinem Claude- oder ChatGPT-Konto"];
-  return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-page">
-      <div className="enter mx-auto flex min-h-full max-w-lg flex-col px-6 pt-16 pb-10">
-        <Wordmark large />
-        <p className="mt-4 text-base leading-7 text-fg2">Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
-        <h2 className="mt-10 mb-2 text-sm font-medium text-fg">Das kann die App</h2>
-        <ul className="divide-y divide-line">
-          {scope.map(([Ico, t, d]) => <li key={t} className="flex gap-4 py-4"><Ico size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-fg2" /><div><div className="text-sm font-medium">{t}</div><div className="mt-0.5 text-sm text-fg2">{d}</div></div></li>)}
-        </ul>
-        <h2 className="mt-8 mb-3 text-sm font-medium text-fg">Neu in Version {APP_VERSION}</h2>
-        <ul className="mb-10 space-y-2">{news.map(n => <li key={n} className="flex gap-3 text-sm text-fg2"><Check size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-accent" />{n}</li>)}</ul>
-        <button onClick={onClose} className="mt-auto h-12 w-full rounded-xl bg-fg text-sm font-medium text-page shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-transform active:scale-[.99]">Analyse starten</button>
-      </div>
-    </div>
-  );
-}
-
 /* ---------------------------------------------------------------------
    APP-SHELL
 --------------------------------------------------------------------- */
-const NAV = [["analyse", "Analyse", ChartLine], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
+const NAV = [["analyse", "Analyse", ChartLine], ["infos", "Infos", BookOpen], ["settings", "Einstellungen", Settings], ["feedback", "Feedback", MessageSquare]];
 export default function App() {
   const [watch, setWatch] = useState(() => store.get("kw_watch", DEFAULT_WATCH));
   const [current, setCurrent] = useState(() => store.get("kw_current", DEFAULT_WATCH[1]));
   const [tab, setTab] = useState("analyse");
   const [settings, setSettings] = useState(() => ({ showTips: true, showSma: true, showTargets: true, ai: "claude", ...store.get("kw_settings", {}) }));
-  const [intro, setIntro] = useState(() => store.get("kw_intro_seen", "") !== APP_VERSION);
+  // Start-Bildschirme: erst Neuigkeiten (einmal je Version), dann Tipps (bis abgeschaltet)
+  const [whatsNew, setWhatsNew] = useState(() => store.get("kw_intro_seen", "") !== APP_VERSION);
+  const [tips, setTips] = useState(() => !store.get("kw_tips_skip", false));
   const [epoch, setEpoch] = useState(0);
   useEffect(() => store.set("kw_settings", settings), [settings]);
   useEffect(() => store.set("kw_watch", watch), [watch]);
   useEffect(() => store.set("kw_current", current), [current]);
-  const closeIntro = () => { setIntro(false); store.set("kw_intro_seen", APP_VERSION); };
-  const select = r => { setCurrent(r); setTab("analyse"); window.scrollTo({ top: 0 }); };
+  const closeWhatsNew = () => { setWhatsNew(false); store.set("kw_intro_seen", APP_VERSION); };
+  const go = t => { setTab(t); window.scrollTo({ top: 0 }); };
+  const select = r => { setCurrent(r); go("analyse"); };
   const watched = watch.some(w => refId(w) === refId(current));
   const toggleWatch = () => setWatch(w => (watched ? w.filter(x => refId(x) !== refId(current)) : [...w, current]));
-  const toSettings = () => { setTab("settings"); window.scrollTo({ top: 0 }); };
+  const toSettings = () => go("settings");
+  const showTipsAgain = () => { store.del("kw_tips_skip"); setTips(true); };
 
   return (
     <TipsContext.Provider value={settings.showTips}>
-      {intro && <IntroScreen onClose={closeIntro} />}
+      {whatsNew ? <WhatsNewScreen onClose={closeWhatsNew} /> : tips && <TipsScreen onClose={() => setTips(false)} onSettings={toSettings} />}
       <div className="min-h-dvh md:grid md:grid-cols-[272px_minmax(0,1fr)]">
         <div className="hidden border-r border-line bg-base md:block">
           <aside className="sticky top-0 flex h-dvh flex-col px-3 py-5">
@@ -1145,7 +1362,7 @@ export default function App() {
             </div>
             <nav className="mt-3 space-y-0.5 border-t border-line pt-3">
               {NAV.map(([id, label, Ico]) => (
-                <button key={id} onClick={() => setTab(id)} aria-current={tab === id} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${tab === id ? "bg-raised text-fg" : "text-fg2 hover:bg-card hover:text-fg"}`}><Ico {...ICON} />{label}</button>
+                <button key={id} onClick={() => go(id)} aria-current={tab === id} className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-sm transition-colors ${tab === id ? "bg-raised text-fg" : "text-fg2 hover:bg-card hover:text-fg"}`}><Ico {...ICON} />{label}</button>
               ))}
             </nav>
           </aside>
@@ -1157,14 +1374,15 @@ export default function App() {
           </header>
           <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
             {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} />}
-            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setIntro(true)} onKeysSaved={() => setEpoch(e => e + 1)} />}
-            {tab === "feedback" && <FeedbackView />}
+            {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
+            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} />}
+            {tab === "feedback" && <FeedbackView current={current} />}
           </div>
         </main>
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-base/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="grid grid-cols-3">
-          {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
+        <div className="grid grid-cols-4">
+          {NAV.map(([id, label, Ico]) => <button key={id} onClick={() => go(id)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors ${tab === id ? "text-fg" : "text-fg3"}`}><Ico size={20} strokeWidth={1.5} />{label}</button>)}
         </div>
       </nav>
     </TipsContext.Provider>
