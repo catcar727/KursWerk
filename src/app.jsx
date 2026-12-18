@@ -13,7 +13,7 @@ import {
 import * as live from "./data.js";
 
 export const APP_NAME = "KursWerk";
-export const APP_VERSION = "1.5";
+export const APP_VERSION = "1.6";
 const ICON = { size: 16, strokeWidth: 1.5 };
 const { store, PROVIDERS } = live;
 
@@ -839,7 +839,73 @@ function FundamentalsCrypto({ a }) {
 /* ---------------------------------------------------------------------
    ANALYSE-ANSICHT
 --------------------------------------------------------------------- */
-function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings }) {
+/* ---------------------------------------------------------------------
+   BEGRÜSSUNG & ZITAT DES TAGES
+--------------------------------------------------------------------- */
+const QUOTES = [
+  ["Sei ängstlich, wenn andere gierig sind, und gierig, wenn andere ängstlich sind.", "Warren Buffett", "Aktien"],
+  ["Preis ist, was du zahlst. Wert ist, was du bekommst.", "Warren Buffett", "Aktien"],
+  ["Die Börse transferiert Geld von den Ungeduldigen zu den Geduldigen.", "Warren Buffett", "Aktien"],
+  ["Regel Nr. 1: Verliere nie Geld. Regel Nr. 2: Vergiss nie Regel Nr. 1.", "Warren Buffett", "Aktien"],
+  ["Das große Geld liegt nicht im Kaufen oder Verkaufen, sondern im Warten.", "Charlie Munger", "Aktien"],
+  ["An der Börse ist alles möglich, auch das Gegenteil.", "André Kostolany", "Börse"],
+  ["Erst die Schmerzen, dann das Vergnügen.", "André Kostolany", "Börse"],
+  ["Kurzfristig ist der Markt eine Abstimmungsmaschine, langfristig eine Waage.", "Benjamin Graham", "Aktien"],
+  ["Wisse, was du besitzt, und wisse, warum du es besitzt.", "Peter Lynch", "Aktien"],
+  ["Bullenmärkte werden im Pessimismus geboren und sterben in der Euphorie.", "John Templeton", "Börse"],
+  ["Suche nicht die Nadel im Heuhaufen. Kauf einfach den Heuhaufen.", "John C. Bogle", "ETF"],
+  ["Investieren sollte so spannend sein, wie Farbe beim Trocknen zuzusehen.", "Paul Samuelson", "ETF"],
+  ["Wenn du es nicht verstehst, habe ich keine Zeit, dich zu überzeugen.", "Satoshi Nakamoto", "Bitcoin"],
+  ["Running bitcoin.", "Hal Finney, Januar 2009", "Bitcoin"],
+  ["Not your keys, not your coins.", "Krypto-Weisheit", "Krypto"],
+  ["HODL: halten statt hektisch handeln.", "Krypto-Szene", "Krypto"],
+  ["Bitcoin ist das Internet des Geldes.", "Andreas Antonopoulos", "Bitcoin"],
+  ["Kaufe bei Kanonendonner, verkaufe bei Violinen.", "Börsenweisheit", "Börse"],
+  ["The trend is your friend.", "Börsenweisheit", "Börse"],
+  ["Hin und Her macht Taschen leer.", "Börsenweisheit", "Börse"],
+  ["Die Hausse nährt die Hausse.", "Börsenweisheit", "Börse"]
+];
+const dayIndex = () => { const d = new Date(); return Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5); };
+const greetingWord = () => { const h = new Date().getHours(); return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Guten Tag" : h < 22 ? "Guten Abend" : "Gute Nacht"; };
+function NameInput({ name, onName, autoFocus, compact }) {
+  const [v, setV] = useState(name || "");
+  const save = e => { e?.preventDefault?.(); onName(v.trim()); };
+  return (
+    <form onSubmit={save} className="flex gap-2">
+      <input value={v} onChange={e => setV(e.target.value)} autoFocus={autoFocus} maxLength={30} placeholder="Dein Vorname" aria-label="Dein Vorname"
+        className={`min-w-0 flex-1 rounded-[10px] border border-line bg-base px-3 text-sm outline-none focus:border-line-strong ${compact ? "h-9" : "h-10"}`} />
+      <button type="submit" disabled={!v.trim() || v.trim() === name} className={`shrink-0 rounded-[10px] border border-line bg-raised px-4 text-sm transition-colors hover:bg-[#2a2a2d] disabled:opacity-40 ${compact ? "h-9" : "h-10"}`}>Speichern</button>
+    </form>
+  );
+}
+function Greeting({ name, onName }) {
+  const [qi, setQi] = useState(() => dayIndex() % QUOTES.length);
+  const [ask, setAsk] = useState(false);
+  const [q, who, tag] = QUOTES[qi];
+  return (
+    <div className="enter flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-center md:justify-between md:gap-8">
+      <div className="shrink-0">
+        {name && !ask ? (
+          <h2 className="text-lg font-medium">{greetingWord()}, {name} <button onClick={() => setAsk(true)} className="ml-1 align-middle text-xs font-normal text-fg3 hover:text-fg">ändern</button></h2>
+        ) : (
+          <div className="w-72 max-w-full">
+            <div className="mb-1.5 text-sm text-fg">{greetingWord()}. Wie heißt du?</div>
+            <NameInput name={name} compact autoFocus={ask} onName={n => { onName(n); setAsk(false); }} />
+          </div>
+        )}
+      </div>
+      <figure className="flex min-w-0 items-start gap-3 md:max-w-[640px] md:justify-end">
+        <div className="min-w-0 md:text-right">
+          <blockquote className="text-sm leading-6 text-fg2">„{q}“</blockquote>
+          <figcaption className="mt-0.5 text-xs text-fg3">{who} · <span className="text-fg3">{tag}</span></figcaption>
+        </div>
+        <button onClick={() => setQi(i => (i + 1) % QUOTES.length)} title="Anderes Zitat" aria-label="Anderes Zitat" className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-fg3 transition-colors hover:bg-card hover:text-fg"><RefreshCw size={15} strokeWidth={1.5} /></button>
+      </figure>
+    </div>
+  );
+}
+
+function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings, name, onName }) {
   const [nonce, setNonce] = useState(0);
   const s = useAnalysis(ref_, nonce);
   const yr = D(s.year), weekly = s.year?.weekly;
@@ -849,6 +915,7 @@ function AnalysisView({ ref_, settings, watched, onToggleWatch, onSettings }) {
   const ai = settings.ai;
   return (
     <div className="space-y-4 md:space-y-6">
+      {settings.greeting !== false && <Greeting name={name} onName={onName} />}
       {!live.hasAnyKey() && <NoKeysBanner onSettings={onSettings} crypto={ref_.kind === "crypto"} />}
       <AssetHeader a={a} ai={ai} watched={watched} onToggleWatch={onToggleWatch} />
       <KeyStats a={a} />
@@ -965,7 +1032,7 @@ function Watchlist({ list, current, onSelect, compact }) {
 function Switch({ on, onChange, label, desc }) {
   return (
     <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center gap-4 py-4 text-left short:py-2.5">
-      <span className="flex-1"><span className="block text-sm text-fg">{label}</span><span className="mt-0.5 block text-xs leading-5 text-fg2">{desc}</span></span>
+      <span className="flex-1"><span className="block text-sm text-fg">{label}</span><span className="mt-0.5 block text-xs leading-5 text-fg2 short:hidden">{desc}</span></span>
       <span className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${on ? "bg-accent" : "bg-raised"}`}><span className={`size-5 rounded-full bg-fg shadow transition-transform duration-200 ${on ? "translate-x-4" : ""}`} /></span>
     </button>
   );
@@ -992,7 +1059,7 @@ function KeyRow({ id, value, onChange }) {
     </div>
   );
 }
-function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
+function SettingsView({ settings, setSettings, onIntro, onKeysSaved, name, onName }) {
   const [keys, setKeysState] = useState(live.getKeys);
   const [saved, setSaved] = useState(false);
   const set = k => v => setSettings(s => ({ ...s, [k]: v }));
@@ -1014,8 +1081,8 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
       </Panel>
       <div className="space-y-5 short:space-y-4">
       <Panel title="KI-Auswertung">
-        <p className="text-sm leading-6 text-fg2 short:text-[13px] short:leading-5">„Auswerten“ und „Recherchieren“ öffnen deine KI mit allen Zahlen der Seite, über dein eigenes Konto.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <p className="text-sm leading-6 text-fg2 short:hidden">„Auswerten“ und „Recherchieren“ öffnen deine KI mit allen Zahlen der Seite, über dein eigenes Konto.</p>
+        <div className="mt-3 grid grid-cols-2 gap-2 short:mt-0">
           {Object.entries(AI).map(([id, c]) => (
             <button key={id} onClick={() => set("ai")(id)} aria-pressed={settings.ai === id}
               className={`flex h-11 items-center justify-center gap-2 rounded-[10px] border text-sm transition-colors ${settings.ai === id ? "border-accent/50 bg-accent/10 text-fg" : "border-line text-fg2 hover:text-fg"}`}>
@@ -1025,15 +1092,16 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
         </div>
       </Panel>
       <Panel title="Darstellung">
-        <div className="-my-4 divide-y divide-line short:-my-3">
+        <div className="mb-3 flex items-center gap-3"><span className="w-20 shrink-0 text-sm text-fg">Dein Name</span><div className="flex-1"><NameInput name={name} onName={onName} compact /></div></div>
+        <div className="-mb-4 divide-y divide-line border-t border-line short:-mb-3">
+          <Switch on={settings.greeting !== false} onChange={set("greeting")} label="Begrüßung und Zitat des Tages" desc="Oben in der Analyse, mit Zitaten aus Börse, Aktien und Krypto" />
           <Switch on={settings.showTips} onChange={set("showTips")} label="Erklärungen zu Fachbegriffen" desc="Info-Symbol neben Begriffen wie KGV oder TER" />
           <Switch on={settings.showSma} onChange={set("showSma")} label="200-Tage-Linie im Chart" desc="Gestrichelte Trendlinie in den Zeiträumen 1J und 5J" />
           <Switch on={settings.showTargets} onChange={set("showTargets")} label="Kursziel im Chart" desc="Durchschnittliches Kursziel für die nächsten 12 Monate im Zeitraum 1J" />
         </div>
       </Panel>
-      <Panel title="Über die App">
-        <div className="-mt-2 flex justify-between text-sm"><span className="text-fg2">Version</span><span className="num font-mono">{APP_VERSION}</span></div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <Panel title={`Über die App · Version ${APP_VERSION}`}>
+        <div className="-mt-1 grid gap-2 sm:grid-cols-2">
           <button onClick={onIntro} className="h-10 rounded-[10px] border border-line bg-raised text-sm font-medium transition-colors hover:bg-[#2a2a2d]">Neuigkeiten anzeigen</button>
           {window.kursWerk && <button onClick={() => window.kursWerk.checkUpdate(true)} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg sm:col-span-2"><RefreshCw size={15} strokeWidth={1.5} />Nach Updates suchen</button>}
           <button onClick={() => { live.clearCache(); onKeysSaved(); }} className="inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-line text-sm text-fg2 transition-colors hover:text-fg"><Trash2 size={15} strokeWidth={1.5} />Zwischenspeicher leeren</button>
@@ -1052,6 +1120,7 @@ function SettingsView({ settings, setSettings, onIntro, onKeysSaved }) {
    INFO-INHALTE: Neuigkeiten aller Versionen, Einstellungstipps
 --------------------------------------------------------------------- */
 const CHANGELOG = [
+  { v: "1.6", date: "18.12.2026", items: ["Persönliche Begrüßung mit deinem Namen, passend zur Tageszeit", "Zitat des Tages aus Börse, Aktien, ETF, Bitcoin und Krypto, mit Knopf für ein anderes Zitat", "Name beim ersten Start oder jederzeit in den Einstellungen eintragen", "Begrüßung in den Einstellungen abschaltbar"] },
   { v: "1.5", date: "18.12.2026", items: ["Keine Demo-Daten mehr: KursWerk zeigt von Anfang an nur echte Daten", "Start-Bildschirme, Infos, Einstellungen und Feedback passen ohne Scrollen auf 14- bis 17-Zoll-Bildschirme", "Das Fenster passt sich beim ersten Start an die Bildschirmgröße an", "Ohne Schlüssel laufen Kryptowährungen sofort, für Aktien gibt es direkte Links zu den Schlüsseln"] },
   { v: "1.4", date: "18.12.2026", items: ["Einstellungstipps beim Start, dauerhaft abschaltbar", "Neuigkeiten-Bildschirm einmalig nach jedem Update", "Neuer Bereich „Infos“ mit Tipps, allen Neuigkeiten und Begriffserklärungen", "Feedback mit Vorlagen, Versand per E-Mail oder über Teilen", "Updates kommen jetzt direkt aus dem GitHub-Repo"] },
   { v: "1.3", date: "18.12.2026", items: ["Eigene Windows-App mit Fenster, Startmenü-Eintrag und Desktop-Symbol", "Sucht beim Start nach Updates und fragt vor der Installation", "Links zu den kostenlosen Schlüsseln direkt in der App"] },
@@ -1136,7 +1205,7 @@ function TipGrid() {
 }
 
 /* Einmalig nach jeder neuen Version: Neuigkeiten + Umfang, nebeneinander */
-function WhatsNewScreen({ onClose }) {
+function WhatsNewScreen({ onClose, name, onName }) {
   const scope = [
     [TrendingUp, "Trend auf einen Blick", "Bullen- oder Bärenmarkt anhand der 200-Tage-Linie"],
     [Gauge, "Günstig oder teuer", "Bewertungsskala mit nachvollziehbarer Begründung"],
@@ -1154,7 +1223,8 @@ function WhatsNewScreen({ onClose }) {
       <div className="grid gap-10 short:gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-14">
         <div>
           <Wordmark large />
-          <p className="mt-4 text-base leading-7 text-fg2 short:mt-3 short:leading-6">Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
+          <p className="mt-4 text-base leading-7 text-fg2 short:mt-3 short:leading-6">{name ? `${greetingWord()}, ${name}. ` : ""}Aktien, ETFs und Kryptowährungen in wenigen Sekunden verstehen, mit klaren Urteilen statt Tabellen.</p>
+          {!name && <div className="mt-5 max-w-sm short:mt-3"><div className="mb-1.5 text-sm">Wie heißt du? <span className="text-fg3">Für deine Begrüßung</span></div><NameInput name={name} onName={onName} /></div>}
           <h2 className="mt-8 mb-3 text-sm font-medium short:mt-5">Neu in Version {APP_VERSION}</h2>
           <ul className="space-y-2.5 short:space-y-1.5">{CHANGELOG[0].items.map(n => <li key={n} className="flex gap-3 text-sm leading-6 text-fg2"><Check size={16} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
         </div>
@@ -1170,7 +1240,7 @@ function WhatsNewScreen({ onClose }) {
 }
 
 /* Bei jedem Start, bis „nicht mehr anzeigen“ angehakt ist */
-function TipsScreen({ onClose, onSettings }) {
+function TipsScreen({ onClose, onSettings, name }) {
   const [skip, setSkip] = useState(false);
   const done = go => { if (skip) store.set("kw_tips_skip", true); onClose(); if (go) onSettings(); };
   return (
@@ -1190,7 +1260,7 @@ function TipsScreen({ onClose, onSettings }) {
       <div className="mb-6 flex flex-col gap-2 short:mb-4 md:flex-row md:items-end md:justify-between md:gap-10">
         <div>
           <div className="flex items-center gap-2 text-fg2"><Lightbulb size={18} strokeWidth={1.5} /><span className="text-sm">Tipps zur Einrichtung</span></div>
-          <h1 className="mt-2 text-3xl font-medium tracking-[-0.01em] short:text-2xl">So holst du alles aus KursWerk</h1>
+          <h1 className="mt-2 text-3xl font-medium tracking-[-0.01em] short:text-2xl">{name ? `${name}, so holst du alles aus KursWerk` : "So holst du alles aus KursWerk"}</h1>
         </div>
         <p className="max-w-md text-sm leading-6 text-fg2">Sechs kurze Hinweise, damit echte Kurse und die KI-Auswertung von Anfang an funktionieren. Alles steht auch dauerhaft unter Infos.</p>
       </div>
@@ -1223,7 +1293,7 @@ function InfoView({ onSettings, onShowTips }) {
         </>
       )}
       {sec === "neu" && (
-        <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className="grid items-start gap-4 short:gap-3 md:grid-cols-2 xl:grid-cols-3">
           {CHANGELOG.map((c, i) => (
             <section key={c.v} className="rounded-2xl border border-line bg-card p-5 short:p-4">
               <div className="flex items-baseline gap-3">
@@ -1231,7 +1301,7 @@ function InfoView({ onSettings, onShowTips }) {
                 <span className="font-mono text-[11px] text-fg3">{c.date}</span>
                 {i === 0 && <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[11px] text-accent">installiert</span>}
               </div>
-              <ul className="mt-3 space-y-1.5">{c.items.map(n => <li key={n} className="flex gap-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5"><Check size={15} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
+              <ul className="mt-3 space-y-1.5 short:mt-2 short:space-y-1">{c.items.map(n => <li key={n} className="flex gap-2.5 text-sm leading-6 text-fg2 short:text-[13px] short:leading-5"><Check size={15} strokeWidth={1.75} className="mt-1 shrink-0 text-accent" />{n}</li>)}</ul>
             </section>
           ))}
         </div>
@@ -1283,7 +1353,7 @@ const TEMPLATES = [
 function FeedbackView({ current }) {
   const [tpl, setTpl] = useState(null);
   const [text, setText] = useState("");
-  const [name, setName] = useState(() => store.get("kw_fb_name", ""));
+  const [name, setName] = useState(() => store.get("kw_fb_name", "") || store.get("kw_name", ""));
   const [tech, setTech] = useState(true);
   const [msg, setMsg] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
@@ -1389,6 +1459,8 @@ export default function App() {
   const [whatsNew, setWhatsNew] = useState(() => store.get("kw_intro_seen", "") !== APP_VERSION);
   const [tips, setTips] = useState(() => !store.get("kw_tips_skip", false));
   const [epoch, setEpoch] = useState(0);
+  const [userName, setUserName] = useState(() => store.get("kw_name", ""));
+  const saveName = n => { setUserName(n); store.set("kw_name", n); };
   useEffect(() => store.set("kw_settings", settings), [settings]);
   useEffect(() => store.set("kw_watch", watch), [watch]);
   useEffect(() => store.set("kw_current", current), [current]);
@@ -1402,7 +1474,7 @@ export default function App() {
 
   return (
     <TipsContext.Provider value={settings.showTips}>
-      {whatsNew ? <WhatsNewScreen onClose={closeWhatsNew} /> : tips && <TipsScreen onClose={() => setTips(false)} onSettings={toSettings} />}
+      {whatsNew ? <WhatsNewScreen onClose={closeWhatsNew} name={userName} onName={saveName} /> : tips && <TipsScreen onClose={() => setTips(false)} onSettings={toSettings} name={userName} />}
       <div className="min-h-dvh md:grid md:grid-cols-[272px_minmax(0,1fr)]">
         <div className="hidden border-r border-line bg-base md:block">
           <aside className="sticky top-0 flex h-dvh flex-col px-3 py-5">
@@ -1425,9 +1497,9 @@ export default function App() {
             {tab === "analyse" && <div className="mt-3 space-y-3"><SearchBox onSelect={select} /><Watchlist key={epoch} compact list={watch} current={current} onSelect={select} /></div>}
           </header>
           <div className="mx-auto max-w-[1400px] px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12 short:md:pt-5 short:md:pb-6">
-            {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} />}
+            {tab === "analyse" && <AnalysisView key={refId(current) + epoch} ref_={current} settings={settings} watched={watched} onToggleWatch={toggleWatch} onSettings={toSettings} name={userName} onName={saveName} />}
             {tab === "infos" && <InfoView onSettings={toSettings} onShowTips={showTipsAgain} />}
-            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} />}
+            {tab === "settings" && <SettingsView settings={settings} setSettings={setSettings} onIntro={() => setWhatsNew(true)} onKeysSaved={() => setEpoch(e => e + 1)} name={userName} onName={saveName} />}
             {tab === "feedback" && <FeedbackView current={current} />}
           </div>
         </main>
